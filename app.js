@@ -126,7 +126,6 @@ function updateRepBanner() {
   if(state.pin==="9999") { card.style.display="block"; document.getElementById("activeRepName").textContent="المدير العام"; }
   else if(rep) { card.style.display="block"; document.getElementById("activeRepName").textContent=rep["اسم المندوب"]; }
 }
-
 async function fetchAllData() {
 document.getElementById("loader").style.display="flex";
 try {
@@ -158,17 +157,19 @@ const done = state.visits.some(v => String(v["معرف الزبون"])===String(
 const ph = String(s["رقم الهاتف"]||"").replace(/\s+/g,"").slice(-9);
 const gps = String(s["الموقع الجغرافي"]||"").replace(/\s+/g,"");
 const div = document.createElement("div"); div.className="shop-card"+(done?" visited":"");
-div.innerHTML = <div class="shop-header"><h4 class="shop-title">${s["اسم المحل"]}</h4><span class="status-pill ${done?'pill-done':'pill-pending'}">${done?'✔ تمت الزيارة':'⏳ بانتظار الزيارة'}</span></div><div class="shop-meta">📍 ${s["المنطقة"]||""} | 📞 ${s["رقم الهاتف"]||"بدون رقم"}</div><div class="shop-actions"><button class="act-visit" type="button">📝 تسجيل زيارة</button>${ph?💬 واتساب:واتساب}${gps?🧭 المسار:المسار}</div>;
+const waHtml = ph ? <a class="act-link" href="https://wa.me{ph}" target="_blank">💬 واتساب</a> : <span class="act-link" style="opacity:0.4;">واتساب</span>;
+const mapHtml = gps ? <a class="act-link" href="https://google.com{encodeURIComponent(gps)}" target="_blank">🧭 المسار</a> : <span class="act-link" style="opacity:0.4;">المسار</span>;
+div.innerHTML = <div class="shop-header"><h4 class="shop-title">${s["اسم المحل"]}</h4><span class="status-pill ${done?'pill-done':'pill-pending'}">${done?'✔ تمت الزيارة':'⏳ بانتظار الزيارة'}</span></div><div class="shop-meta">📍 ${s["المنطقة"]||""} | 📞 ${s["رقم الهاتف"]||"بدون رقم"}</div><div class="shop-actions"><button class="act-visit" type="button">📝 تسجيل زيارة</button>${waHtml}${mapHtml}</div>;
 div.querySelector(".act-visit").onclick = () => openVisitModal(s);
 c.appendChild(div);
 });
 }
 function calcDist(g1, g2) {
 if(!g1||!g2) return 0;
-const [la1,lo1]=String(g1).split(",").map(Number), [la2,lo2]=String(g2).split(",").map(Number);
-if(isNaN(la1)||isNaN(la2)) return 0;
-const R=6371000, dLa=(la2-la1)Math.PI/180, dLo=(lo2-lo1)Math.PI/180;
-const a=Math.sin(dLa/2)**2+Math.cos(la1Math.PI/180)Math.cos(la2Math.PI/180)Math.sin(dLo/2)**2;
+const p1=String(g1).split(",").map(Number), p2=String(g2).split(",").map(Number);
+if(p1.length<2||p2.length<2||isNaN(p1[0])||isNaN(p2[0])) return 0;
+const R=6371000, dLa=(p2[0]-p1[0])*Math.PI/180, dLo=(p2[1]-p1[1])*Math.PI/180;
+const a=Math.sin(dLa/2)**2+Math.cos(p1[0]*Math.PI/180)*Math.cos(p2[0]Math.PI/180)Math.sin(dLo/2)**2;
 return R2Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
 function openVisitModal(s) {
@@ -238,7 +239,7 @@ document.getElementById("adminLockMsg").style.display="none"; document.getElemen
 const sel = document.getElementById("adminRepFilter"); sel.innerHTML=<option value="ALL">جميع المندوبين</option>;
 state.reps.forEach(r => { let o=document.createElement("option"); o.value=r["رمز المندوب"]||r["الرمز السري"]; o.textContent=r["اسم المندوب"]; sel.appendChild(o); });
 document.getElementById("admTotalShops").textContent=state.customers.length; document.getElementById("admTodayVisits").textContent=state.visits.filter(v=>isToday(v["التاريخ والوقت"])).length;
-setTimeout(()=>{ if(!mapInstance && typeof L!=="undefined"){ mapInstance=L.map('map').setView([36.2021,37.1343],12); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapInstance); } if(mapInstance){ mapInstance.invalidateSize(); renderAdminMap(); } }, 200);
+setTimeout(()=>{ if(!mapInstance && typeof L!=="undefined"){ mapInstance=L.map('map').setView([36.2021, 37.1343],12); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapInstance); } if(mapInstance){ mapInstance.invalidateSize(); renderAdminMap(); } }, 200);
 }
 function renderAdminMap() {
 if(!mapInstance) return;
