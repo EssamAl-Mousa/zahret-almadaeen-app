@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>خريطة الانتشار - زهرة المدائن</title>
+<title>تتبع المندوبين وخريطة الانتشار</title>
 <link rel="stylesheet" href="https://unpkg.com" />
 <link href="https://googleapis.com" rel="stylesheet">
 <style>
@@ -20,35 +20,35 @@
     --border: #263830;
   }
   * { box-sizing: border-box; font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; padding: 0 0 85px 0; background-color: var(--bg-main); color: var(--text-white); overflow-x: hidden; }
+  body { margin: 0; padding: 0 0 95px 0; background-color: var(--bg-main); color: var(--text-white); overflow-x: hidden; }
   
-  /* Header */
   .app-header { background: var(--bg-card); padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
-  .app-header h1 { margin: 0; font-size: 1.1rem; font-weight: 800; color: var(--accent-mint); }
+  .app-header h1 { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--accent-mint); }
   .sync-btn { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-white); padding: 6px 12px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; gap: 5px; }
   
-  /* Sections */
-  .view-section { display: none; padding: 16px; animation: fadeIn 0.2s ease; }
+  .view-section { display: none; padding: 16px; }
   .view-section.active { display: block; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
-  /* Cards & Forms */
   .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 15px; margin-bottom: 14px; }
   .badge-guide { background: rgba(82, 183, 136, 0.15); border: 1px solid var(--accent-mint); color: var(--accent-mint); padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; margin-bottom: 15px; font-weight: 600; }
   .badge-warn { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--warning); color: var(--warning); padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; margin-bottom: 15px; font-weight: 600; }
   
   label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
-  input, select, textarea { width: 100%; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-white); padding: 12px; border-radius: 10px; font-size: 0.95rem; margin-bottom: 14px; outline: none; }
+  input, select { width: 100%; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-white); padding: 12px; border-radius: 10px; font-size: 0.95rem; margin-bottom: 14px; outline: none; }
   input:focus, select:focus { border-color: var(--accent-mint); }
+
+  /* قائمة المناطق المخصصة */
+  .dropdown-wrap { position: relative; margin-bottom: 14px; }
+  .dropdown-wrap input { margin-bottom: 0; }
+  .area-list { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: 200px; overflow-y: auto; background: #1E2D27; border: 1px solid var(--accent-mint); border-radius: 10px; z-index: 500; margin-top: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.7); }
+  .area-item { padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 0.9rem; color: var(--text-white); }
+  .area-item:hover, .area-item:active { background: var(--accent-mint); color: #08100D; font-weight: 700; }
   
-  /* Buttons */
-  .btn-primary { width: 100%; background: var(--accent-mint); color: #08100D; border: none; padding: 13px; border-radius: 12px; font-size: 1rem; font-weight: 800; cursor: pointer; transition: 0.2s; }
-  .btn-primary:active { transform: scale(0.98); }
-  .btn-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .btn-primary { width: 100%; background: var(--accent-mint); color: #08100D; border: none; padding: 13px; border-radius: 12px; font-size: 1rem; font-weight: 800; cursor: pointer; }
+  .btn-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
   .toggle-btn { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-white); padding: 10px 6px; border-radius: 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; text-align: center; }
   .toggle-btn.selected { background: var(--accent-mint); color: #08100D; border-color: var(--accent-mint); }
 
-  /* Shop Item Card */
   .shop-card { background: var(--bg-card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border-right: 5px solid var(--danger); border-top: 1px solid var(--border); border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
   .shop-card.visited { border-right-color: var(--accent-mint); }
   .shop-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
@@ -59,26 +59,23 @@
   .shop-meta { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px; }
   .shop-actions { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; }
   .act-visit { background: var(--accent-mint); color: #08100D; border: none; padding: 8px; border-radius: 8px; font-weight: 800; font-size: 0.8rem; cursor: pointer; }
-  .act-link { background: var(--bg-input); color: var(--text-white); border: 1px solid var(--border); padding: 8px; border-radius: 8px; text-decoration: none; text-align: center; font-size: 0.8rem; font-weight: 600; }
+  .act-link { background: var(--bg-input); color: var(--text-white); border: 1px solid var(--border); padding: 8px; border-radius: 8px; text-decoration: none; text-align: center; font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 
-  /* Floating Bottom Nav */
   .bottom-nav { position: fixed; bottom: 12px; left: 12px; right: 12px; background: var(--accent-emerald); border-radius: 18px; display: flex; justify-content: space-around; align-items: center; padding: 8px 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); z-index: 1000; }
   .nav-item { background: none; border: none; color: rgba(255,255,255,0.75); display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; font-weight: 700; cursor: pointer; padding: 4px; flex: 1; }
   .nav-item.active { color: #FFFFFF; }
   .nav-item.center-add { background: var(--accent-mint); color: #08100D; border-radius: 14px; padding: 8px 4px; margin: -18px 4px 0 4px; box-shadow: 0 4px 12px rgba(82, 183, 136, 0.4); font-weight: 800; }
-  .nav-icon { font-size: 1.25rem; margin-bottom: 2px; }
+  .nav-icon { font-size: 1.2rem; margin-bottom: 2px; }
 
-  /* Map & Stats */
-  #map { height: 380px; width: 100%; border-radius: 14px; border: 1px solid var(--border); margin-bottom: 14px; z-index: 1; }
+  #map { height: 360px; width: 100%; border-radius: 14px; border: 1px solid var(--border); margin-bottom: 14px; z-index: 1; }
   .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .stat-box { background: var(--bg-card); border: 1px solid var(--border); padding: 12px; border-radius: 12px; text-align: center; }
   .stat-num { font-size: 1.4rem; font-weight: 800; color: var(--accent-mint); display: block; }
   .stat-label { font-size: 0.78rem; color: var(--text-muted); }
 
-  /* Modal & Loader */
-  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 2000; padding: 16px; overflow-y: auto; }
-  .modal-content { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; max-width: 500px; margin: 20px auto; }
-  .loader { display: none; position: fixed; inset: 0; background: rgba(13,21,18,0.85); z-index: 3000; justify-content: center; align-items: center; flex-direction: column; color: var(--accent-mint); font-weight: 700; }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 2000; padding: 16px; overflow-y: auto; }
+  .modal-content { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; max-width: 500px; margin: 15px auto; }
+  .loader { display: none; position: fixed; inset: 0; background: rgba(13,21,18,0.88); z-index: 3000; justify-content: center; align-items: center; flex-direction: column; color: var(--accent-mint); font-weight: 700; font-size: 1.1rem; }
 </style>
 </head>
 <body>
@@ -87,40 +84,39 @@
 
 <header class="app-header">
   <h1 id="headerTitle">تتبع المندوبين</h1>
-  <button class="sync-btn" onclick="fetchAllData()">🔄 تحديث</button>
+  <button class="sync-btn" type="button" onclick="fetchAllData()">🔄 تحديث</button>
 </header>
 
-<!-- 1. الإعدادات -->
 <section id="view-settings" class="view-section active">
   <div class="card">
     <h3 style="margin-top:0; color:var(--accent-mint);">إعدادات الجولة اليومية</h3>
     <label>الرمز السري للمندوب (PIN)</label>
     <input type="text" id="setPin" placeholder="أدخل الرمز السري (مثلاً 101)">
     
-    <label>منطقة اليوم (ابحث أو اختر الحي)</label>
-    <input list="aleppoAreas" id="setArea" placeholder="اكتب أول حرفين من المنطقة...">
-    <datalist id="aleppoAreas"></datalist>
+    <label>منطقة اليوم (اضغط للاختيار أو اكتب للبحث)</label>
+    <div class="dropdown-wrap">
+      <input type="text" id="setArea" placeholder="اختر أو اكتب اسم الحي..." onfocus="filterAreas()" oninput="filterAreas()" autocomplete="off">
+      <div class="area-list" id="areaDropdown"></div>
+    </div>
 
     <label>يوم الجولة</label>
     <div class="btn-group" id="dayButtons"></div>
 
-    <button class="btn-primary" onclick="saveSettings()">حفظ الإعدادات وبدء العمل</button>
+    <button class="btn-primary" type="button" onclick="saveSettings()">حفظ الإعدادات وبدء العمل</button>
   </div>
   <div class="card" id="repInfoCard" style="display:none;">
     <div style="font-size:0.9rem;">المندوب النشط: <strong id="activeRepName" style="color:var(--accent-mint);"></strong></div>
   </div>
 </section>
 
-<!-- 2. محلات المنطقة -->
 <section id="view-shops" class="view-section">
-  <div class="badge-guide">📍 تعرض هذه القائمة محلات المنطقة المختارة فقط. اضغط على المحل لتسجيل زيارة جديدة له.</div>
+  <div class="badge-guide">📍 محلات المنطقة المختارة فقط. اضغط على المحل لتسجيل زيارة جديدة له.</div>
   <input type="text" id="searchShop" placeholder="🔍 بحث باسم المحل..." oninput="renderShops()">
   <div id="shopsContainer"></div>
 </section>
 
-<!-- 3. محل جديد -->
 <section id="view-new" class="view-section">
-  <div class="badge-warn">⚠️ تنبيه: تُستخدم هذه الشاشة لإضافة محل جديد لأول مرة فقط. إذا كان المحل مسجلاً مسبقاً، سجل زيارته من تبويب "محلات المنطقة".</div>
+  <div class="badge-warn">⚠️ تُستخدم هذه الشاشة لإضافة محل جديد لأول مرة فقط. إذا كان المحل مسجلاً مسبقاً، سجل زيارته من تبويب "محلات المنطقة".</div>
   <div class="card">
     <label>اسم المحل *</label>
     <input type="text" id="newShopName" placeholder="أدخل اسم المحل التجاري">
@@ -137,11 +133,10 @@
     <label>ملاحظات إضافية</label>
     <input type="text" id="newShopNotes" placeholder="علامة مميزة للمحل...">
 
-    <button class="btn-primary" onclick="submitNewCustomer()">حفظ المحل والانتقال لتسجيل الزيارة</button>
+    <button class="btn-primary" type="button" onclick="submitNewCustomer()">حفظ المحل والانتقال لتسجيل الزيارة</button>
   </div>
 </section>
 
-<!-- 4. زيارات اليوم والإنجاز الشهري -->
 <section id="view-visits" class="view-section">
   <div class="stat-grid">
     <div class="stat-box"><span class="stat-num" id="todayCount">0</span><span class="stat-label">زيارات اليوم</span></div>
@@ -151,13 +146,14 @@
   <div id="todayVisitsContainer"></div>
 </section>
 
-<!-- 5. لوحة المدير -->
-<section id="view-admin" class="view-section">
-  <div id="adminLockMsg" class="badge-warn">🔒 هذه الشاشة مخصصة للمدير (أدخل رمز المدير 9999 في الإعدادات لعرض كل المندوبين).</div>
-  <div id="adminContent" style="display:none;">
-    <div id="map"></div>
-    <div class="card">
-      <label>تصفية الخريطة حسب المندوب</label>
+🔒 هذه الشاشة مخصصة للمدير (أدخل رمز المدير 9999 في الإعدادات لعرض كل المندوبين).
+
+
+تصفية الخريطة حسب المندوب
+جميع المندوبين
+
+
+
 0إجمالي المحلات
 0زيارات الفريق اليوم
 
@@ -189,11 +185,15 @@
 ➕محل جديد
 📋زيارات اليوم
 🗺️المدير
-// ⚠️ ضع رابط تطبيق الويب من Google Apps Script هنا بين علامتي التنصيص:
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzb6kSn45dI4z1kldOXslHEvJUmQ9b2vN4osWxkDPsZPUJBuzcvu5pN5nI4McKUeAjt/exec";
+const SCRIPT_URL = "google.com";
 const AREAS = ["حمدانية (مشاريع)","حمدانية (احياء)","حلب جديدة جنوبي","حلب جديدة شمالي","جمعية الزهراء","ميدان","سليمانية","ميسلون","شارع النيل","خالدية","جميلية","سماعيلية","فيض","سيف الدولة","إذاعة","جب الحلبي","زبدية","شعار","كرم الجبل","طريق الباب","حلوانية","سكري","وكالات","انصاري","تل الزرازير","فردوس","مساكن الفردوس","مرجة","شيخ سعيد","صالحين","بستان القصر","الشهباء","موغامبو","نيرب","جبرين","صلاح الدين","مشهد","عامرية","ميسر","جزماتي","كلاسة","حوض القلعة","معادي","هنانو","حيدرية","صاخور","بستان الباشا","هلك","اعظمية","اكرمية","فرقان","اشرفية","سريان الجديدة","بني زيد","شيخ مقصود شرقي","شيخ مقصود غربي","مرديان","مارتيني","محافظة","سريان قديمة","محطة","شيخ طه","عزيزية"];
 const DAYS = ["السبت","الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس"];
 const REP_COLORS = ["#EF4444","#3B82F6","#10B981","#F59E0B","#8B5CF6","#EC4899","#14B8A6"];
+function getTodayArabicDay() {
+const map = ["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+const d = map[new Date().getDay()];
+return DAYS.includes(d) ? d : "السبت";
+}
 let state = {
 pin: localStorage.getItem("repPin") || "",
 area: localStorage.getItem("repArea") || "",
@@ -208,25 +208,15 @@ transType: "",
 nonReason: ""
 };
 let mapInstance = null;
-function getTodayArabicDay() {
-const map = ["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
-const d = map[new Date().getDay()];
-return DAYS.includes(d) ? d : "السبت";
-}
-window.onload = () => {
-const dl = document.getElementById("aleppoAreas");
-AREAS.forEach(a => {
-let o = document.createElement("option");
-o.value = a;
-dl.appendChild(o);
-});
+function initApp() {
 const dayContainer = document.getElementById("dayButtons");
+dayContainer.innerHTML = "";
 DAYS.forEach(d => {
 let b = document.createElement("button");
 b.type = "button";
 b.className = "toggle-btn" + (d === state.day ? " selected" : "");
 b.textContent = d;
-b.onclick = () => {
+b.onclick = function() {
 document.querySelectorAll("#dayButtons .toggle-btn").forEach(x => x.classList.remove("selected"));
 b.classList.add("selected");
 state.day = d;
@@ -235,9 +225,37 @@ dayContainer.appendChild(b);
 });
 document.getElementById("setPin").value = state.pin;
 document.getElementById("setArea").value = state.area;
+document.addEventListener("click", function(e) {
+if (!e.target.closest(".dropdown-wrap")) {
+document.getElementById("areaDropdown").style.display = "none";
+}
+});
 watchGPS();
-if (SCRIPT_URL.startsWith("http")) fetchAllData();
+fetchAllData();
+}
+function filterAreas() {
+const input = document.getElementById("setArea");
+const list = document.getElementById("areaDropdown");
+const val = input.value.trim();
+const matches = AREAS.filter(a => a.includes(val));
+list.innerHTML = "";
+if (matches.length === 0) {
+list.style.display = "none";
+return;
+}
+matches.forEach(a => {
+const item = document.createElement("div");
+item.className = "area-item";
+item.textContent = a;
+item.onclick = function() {
+input.value = a;
+state.area = a;
+list.style.display = "none";
 };
+list.appendChild(item);
+});
+list.style.display = "block";
+}
 function watchGPS() {
 if (navigator.geolocation) {
 navigator.geolocation.watchPosition(pos => {
@@ -272,7 +290,6 @@ document.getElementById("activeRepName").textContent = rep["اسم المندو�
 }
 }
 async function fetchAllData() {
-if (!SCRIPT_URL.startsWith("http")) return alert("يرجى وضع رابط Google Apps Script في الكود أولاً");
 document.getElementById("loader").style.display = "flex";
 try {
 const res = await fetch(${SCRIPT_URL}?action=getData);
@@ -287,7 +304,7 @@ renderVisits();
 if (state.pin === "9999") renderAdminMap();
 }
 } catch (e) {
-alert("تعذر الاتصال بقاعدة البيانات، تأكد من الإنترنت ورابط السكربت");
+console.error(e);
 }
 document.getElementById("loader").style.display = "none";
 }
@@ -534,12 +551,14 @@ sel.appendChild(o);
 document.getElementById("admTotalShops").textContent = state.customers.length;
 document.getElementById("admTodayVisits").textContent = state.visits.filter(v => isToday(v["التاريخ والوقت"])).length;
 setTimeout(() => {
-if (!mapInstance) {
+if (!mapInstance && typeof L !== "undefined") {
 mapInstance = L.map('map').setView([36.2021, 37.1343], 12);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapInstance);
 }
+if (mapInstance) {
 mapInstance.invalidateSize();
 renderAdminMap();
+}
 }, 200);
 }
 function renderAdminMap() {
@@ -560,3 +579,4 @@ L.circleMarker([gps[0], gps[1]], { radius: 8, fillColor: color, color: "#fff", w
 }
 });
 }
+initApp();
