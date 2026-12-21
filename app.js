@@ -1,7 +1,7 @@
 const SCRIPT_URL = "https://google.com";
-const AREAS = ["حمدانية (مشاريع)","حمدانية (احياء)","حلب جديدة جنوبي","حلب جديدة شمالي","جمعية الزهراء","ميدان","سليمانية","ميسلون","شارع النيل","خالدية","جميلية","سماعيلية","فيض","سيف الدولة","إذاعة","جب الحلبي","زبدية","شعار","كرم الجبل","طريق الباب","حلوانية","سكري","وكالات","انصاري","تل الزرازير","فردوس","مساكن الفردوس","مرجة","شيخ سعيد","صالحين","بستان القصر","الشهباء","موغامبو","نيرب","جبرين","صلاح الدين","مشهد","عامرية","ميسر","جزماتي","كلاسة","حوض القلعة","معادي","هنانو","حيدرية","صاخور","بستان الباشا","هلك","اعظمية","اكرمية","فرقان","اشرفية","سريان الجديدة","بني زيد","شيخ مقصود شرقي","شيخ مقصود غربي","مرديان","مارتيني","محافظة","سريان قديمة","محطة","شيخ طه","عزيزية"];
-const DAYS = ["السبت","الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس"];
-const REP_COLORS = ["#EF4444","#3B82F6","#10B981","#F59E0B","#8B5CF6","#EC4899","#14B8A6"];
+const AREAS = new Array("حمدانية (مشاريع)","حمدانية (احياء)","حلب جديدة جنوبي","حلب جديدة شمالي","جمعية الزهراء","ميدان","سليمانية","ميسلون","شارع النيل","خالدية","جميلية","سماعيلية","فيض","سيف الدولة","إذاعة","جب الحلبي","زبدية","شعار","كرم الجبل","طريق الباب","حلوانية","سكري","وكالات","انصاري","تل الزرازير","فردوس","مساكن الفردوس","مرجة","شيخ سعيد","صالحين","بستان القصر","الشهباء","موغامبو","نيرب","جبرين","صلاح الدين","مشهد","عامرية","ميسر","جزماتي","كلاسة","حوض القلعة","معادي","هنانو","حيدرية","صاخور","بستان الباشا","هلك","اعظمية","اكرمية","فرقان","اشرفية","سريان الجديدة","بني زيد","شيخ مقصود شرقي","شيخ مقصود غربي","مرديان","مارتيني","محافظة","سريان قديمة","محطة","شيخ طه","عزيزية");
+const DAYS = new Array("السبت","الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس");
+const REP_COLORS = new Array("#EF4444","#3B82F6","#10B981","#F59E0B","#8B5CF6","#EC4899","#14B8A6");
 
 document.getElementById("appRoot").innerHTML = `
 <section id="view-settings" class="view-section active">
@@ -80,7 +80,7 @@ document.getElementById("appRoot").innerHTML = `
   <button class="nav-item" type="button" onclick="switchTab('admin',this)"><span class="nav-icon">🗺️</span>المدير</button>
 </nav>`;
 
-let state = { pin:localStorage.getItem("repPin")||"", area:localStorage.getItem("repArea")||"", day:localStorage.getItem("repDay")||"السبت", reps:[], customers:[], visits:[], currentGps:null, selectedShop:null, visitStatus:"", transType:"", nonReason:"" };
+let state = { pin:localStorage.getItem("repPin")||"", area:localStorage.getItem("repArea")||"", day:localStorage.getItem("repDay")||"السبت", reps:new Array(), customers:new Array(), visits:new Array(), currentGps:null, selectedShop:null, visitStatus:"", transType:"", nonReason:"" };
 let mapInstance = null;
 
 function initApp() {
@@ -117,21 +117,21 @@ function saveSettings() {
   localStorage.setItem("repPin", state.pin); localStorage.setItem("repArea", state.area); localStorage.setItem("repDay", state.day);
   updateRepBanner(); renderShops(); renderVisits(); alert("تم الحفظ");
   const btns = document.querySelectorAll(".nav-item");
-  switchTab(state.pin==="9999"?"admin":"shops", btns[state.pin==="9999"?4:1]);
+  switchTab(state.pin==="9999"?"admin":"shops", btns.item(state.pin==="9999"?4:1));
 }
 
 function updateRepBanner() {
   const rep = state.reps.find(r => String(r["الرمز السري"]||r["رمز المندوب"]).trim()===state.pin);
   const card = document.getElementById("repInfoCard");
   if(state.pin==="9999") { card.style.display="block"; document.getElementById("activeRepName").textContent="المدير العام"; }
-  else if(rep) { card.style.display="block"; document.getElementById("activeRepName").textContent=rep["اسم المندوب"]; }
+else if(rep) { card.style.display="block"; document.getElementById("activeRepName").textContent=rep["اسم المندوب"]; }
 }
 async function fetchAllData() {
 document.getElementById("loader").style.display="flex";
 try {
 const res = await fetch(${SCRIPT_URL}?action=getData);
 const json = await res.json();
-if(json.status==="success") { state.reps=json.reps||[]; state.customers=json.customers||[]; state.visits=json.visits||[]; updateRepBanner(); renderShops(); renderVisits(); if(state.pin==="9999") renderAdminMap(); }
+if(json.status==="success") { state.reps=json.reps||new Array(); state.customers=json.customers||new Array(); state.visits=json.visits||new Array(); updateRepBanner(); renderShops(); renderVisits(); if(state.pin==="9999") renderAdminMap(); }
 } catch(e) { console.error(e); }
 document.getElementById("loader").style.display="none";
 }
@@ -167,10 +167,9 @@ c.appendChild(div);
 function calcDist(g1, g2) {
 if(!g1||!g2) return 0;
 const p1=String(g1).split(",").map(Number), p2=String(g2).split(",").map(Number);
-if(p1.length<2||p2.length<2||isNaN(p1[0])||isNaN(p2[0])) return 0;
-const R=6371000, dLa=(p2[0]-p1[0])*Math.PI/180, dLo=(p2[1]-p1[1])*Math.PI/180;
-const a=Math.sin(dLa/2)**2+Math.cos(p1[0]*Math.PI/180)*Math.cos(p2[0]Math.PI/180)Math.sin(dLo/2)**2;
-return R2Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+if(p1.length<2||p2.length<2||isNaN(p1.at(0))||isNaN(p2.at(0))) return 0;
+const R=6371000, dLa=(p2.at(0)-p1.at(0))*Math.PI/180, dLo=(p2.at(1)-p1.at(1))*Math.PI/180;
+const a=Math.sin(dLa/2)**2+Math.cos(p1.at(0)*Math.PI/180)*Math.cos(p2.at(0)Math.PI/180)Math.sin(dLo/2)**2; return R2Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
 function openVisitModal(s) {
 const id = s["معرف الزيارة"]||s["معرف الزبون"];
@@ -190,7 +189,7 @@ function selectTrans(v,b) { state.transType=v; b.parentElement.querySelectorAll(
 function selectReason(v,b) { state.nonReason=v; b.parentElement.querySelectorAll(".toggle-btn").forEach(x=>x.classList.remove("selected")); b.classList.add("selected"); }
 function toB64(f) { return new Promise(r=>{ if(!f)return r(""); const rd=new FileReader(); rd.onload=()=>r(rd.result); rd.readAsDataURL(f); }); }
 async function submitNewCustomer() {
-const name=document.getElementById("newShopName").value.trim(), phone=document.getElementById("newShopPhone").value.trim(), file=document.getElementById("newShopPhoto").files[0];
+const name=document.getElementById("newShopName").value.trim(), phone=document.getElementById("newShopPhone").value.trim(), file=document.getElementById("newShopPhoto").files.item(0);
 if(!state.pin||!state.area) return alert("اضبط الرمز والمنطقة من الإعدادات");
 if(!name||!file) return alert("أدخل اسم المحل والتقط صورة الواجهة");
 if(phone && state.customers.some(c=>String(c["رقم الهاتف"]).trim()===phone)) return alert("رقم الهاتف مسجل مسبقاً!");
@@ -212,7 +211,7 @@ if(state.visitStatus==="زبون متعامل" && (!state.transType || (state.tr
 if(state.visitStatus==="زبون غير متعامل" && !state.nonReason) return alert("اختر سبب عدم التعامل");
 const rep=state.reps.find(r=>String(r["الرمز السري"]||r["رمز المندوب"]).trim()===state.pin);
 document.getElementById("loader").style.display="flex";
-const b64 = await toB64(document.getElementById("visitPhoto").files[0]);
+const b64 = await toB64(document.getElementById("visitPhoto").files.item(0));
 try {
 const res = await fetch(SCRIPT_URL, {method:"POST", body:JSON.stringify({type:"newVisit", customerId:state.selectedShop["معرف الزيارة"]||state.selectedShop["معرف الزبون"], status:state.visitStatus, transactionType:state.transType, amount:amt, reason:state.nonReason, gps:state.currentGps||"", notes:document.getElementById("visitNotes").value, repPin:state.pin, repName:rep?rep["اسم المندوب"]:"مندوب "+state.pin, photoBase64:b64})});
 const j = await res.json();
@@ -239,7 +238,7 @@ document.getElementById("adminLockMsg").style.display="none"; document.getElemen
 const sel = document.getElementById("adminRepFilter"); sel.innerHTML=<option value="ALL">جميع المندوبين</option>;
 state.reps.forEach(r => { let o=document.createElement("option"); o.value=r["رمز المندوب"]||r["الرمز السري"]; o.textContent=r["اسم المندوب"]; sel.appendChild(o); });
 document.getElementById("admTotalShops").textContent=state.customers.length; document.getElementById("admTodayVisits").textContent=state.visits.filter(v=>isToday(v["التاريخ والوقت"])).length;
-setTimeout(()=>{ if(!mapInstance && typeof L!=="undefined"){ mapInstance=L.map('map').setView([36.2021, 37.1343],12); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapInstance); } if(mapInstance){ mapInstance.invalidateSize(); renderAdminMap(); } }, 200);
+setTimeout(()=>{ if(!mapInstance && typeof L!=="undefined"){ mapInstance=L.map('map').setView(new Array(36.2021,37.1343),12); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapInstance); } if(mapInstance){ mapInstance.invalidateSize(); renderAdminMap(); } }, 200);
 }
 function renderAdminMap() {
 if(!mapInstance) return;
@@ -249,8 +248,8 @@ state.customers.forEach((c,i) => {
 const rp = String(c["رمز المندوب"]).trim();
 if(fp!=="ALL" && rp!==String(fp).trim()) return;
 const g = String(c["الموقع الجغرافي"]||"").split(",").map(Number);
-if(g.length===2 && !isNaN(g[0]) && !isNaN(g[1])) {
-L.circleMarker([g[0],g[1]], {radius:8, fillColor:REP_COLORS[parseInt(rp||i)%REP_COLORS.length], color:"#fff", weight:2, fillOpacity:0.9})
+if(g.length===2 && !isNaN(g.at(0)) && !isNaN(g.at(1))) {
+L.circleMarker(new Array(g.at(0),g.at(1)), {radius:8, fillColor:REP_COLORS.at(parseInt(rp||i)%REP_COLORS.length), color:"#fff", weight:2, fillOpacity:0.9})
 .bindPopup(<b>${c["اسم المحل"]}</b><br>المندوب: ${c["اسم المندوب"]}<br>المنطقة: ${c["المنطقة"]}).addTo(mapInstance);
 }
 });
