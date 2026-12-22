@@ -1,3 +1,10 @@
+function normalizeDigits(str) {
+  return String(str || "")
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .trim();
+}
+
 function sameDateStr(rawDate, targetYMD) {
   if(!targetYMD) return true;
   if(!rawDate) return false;
@@ -10,7 +17,7 @@ function sameDateStr(rawDate, targetYMD) {
 }
 
 function getRepColor(pin, idx) {
-  const num = parseInt(String(pin).replace(/\D/g, ""), 10);
+  const num = parseInt(normalizeDigits(pin).replace(/\D/g, ""), 10);
   const index = isNaN(num) ? idx : num;
   return REP_COLORS.at(index % REP_COLORS.length);
 }
@@ -18,7 +25,7 @@ function getRepColor(pin, idx) {
 async function fetchAllData() {
   document.getElementById("loader").style.display="flex";
   try {
-    const res = await fetch(`${SCRIPT_URL}?action=getData`);
+    const res = await fetch(`${SCRIPT_URL}?action=getData&t=${Date.now()}`);
     const json = await res.json();
     if(json.status==="success") {
       state.reps=json.reps||new Array();
@@ -34,6 +41,7 @@ async function fetchAllData() {
 }
 
 function initMainMap() {
+  state.pin = normalizeDigits(state.pin);
   const notice = document.getElementById("mapNotice");
   const adminBox = document.getElementById("adminFilterBox");
   const reportSec = document.getElementById("adminReportSection");
@@ -50,10 +58,10 @@ function initMainMap() {
 
     const repSel = document.getElementById("adminRepFilter");
     const curRep = repSel.value;
-    repSel.innerHTML=`<option value="ALL">جميع المندوبين</option>`;
+    repSel.innerHTML=`<option value="ALL">عرض جميع المندوبين</option>`;
     state.reps.forEach(r => {
       let o=document.createElement("option");
-      o.value=String(r["رمز المندوب"]||r["الرمز السري"]).trim();
+      o.value=normalizeDigits(r["رمز المندوب"]||r["الرمز السري"]);
       o.textContent=r["اسم المندوب"];
       repSel.appendChild(o);
     });
@@ -76,23 +84,26 @@ function initMainMap() {
 
   setTimeout(()=>{
     if(!mapInstance && typeof L!=="undefined"){
-      mapInstance=L.map('mainMap').setView(new Array(36.2021,37.1343),12);
-      const tileUrl = atob("aHR0cHM6Ly97c30udGlsZS5vcGVuc3RyZWV0bWFwLm9yZy97en0ve3h9L3t5fS5wbmc=");
-      L.tileLayer(tileUrl).addTo(mapInstance);
+      mapInstance=L.map('mainMap').setView(new Array(36.2021,37.1343),13);
+      const satBase = "https://" + "https://arcgisonline.com{z}/{y}/{x}";
+      const satLabels = "https://" + "https://arcgisonline.com{z}/{y}/{x}";
+      L.tileLayer(satBase, { maxZoom: 19 }).addTo(mapInstance);
+      L.tileLayer(satLabels, { maxZoom: 19 }).addTo(mapInstance);
     }
     if(mapInstance){
       mapInstance.invalidateSize();
       renderMainMap();
     }
-  }, 150);
+  }, 200);
 }
 
 function renderMainMap() {
   if(!mapInstance) return;
   mapInstance.eachLayer(l=>{ if(l instanceof L.CircleMarker) mapInstance.removeLayer(l); });
 
-  const isAdmin = state.pin==="9999";
-  const fpRep = isAdmin ? document.getElementById("adminRepFilter").value : state.pin;
+  const activePin = normalizeDigits(state.pin);
+  const isAdmin = activePin==="9999";
+  const fpRep = isAdmin ? normalizeDigits(document.getElementById("adminRepFilter").value) : activePin;
   const fpArea = isAdmin ? document.getElementById("adminAreaFilter").value : "ALL";
   const fpDate = isAdmin ? document.getElementById("adminDateFilter").value : "";
 
@@ -106,16 +117,16 @@ function renderMainMap() {
   let totalOldVisits = 0;
 
   state.customers.forEach((c,i) => {
-    const rp = String(c["رمز المندوب"]).trim();
+    const rp = normalizeDigits(c["رمز المندوب"]);
     const area = String(c["المنطقة"]||"").trim();
     const createdDate = c["التاريخ والوقت"] || c["تاريخ الإضافة"];
 
-    if(!state.pin) return;
+    if(!activePin) return;
     if(isAdmin) {
       if(fpRep!=="ALL" && rp!==fpRep) return;
       if(fpArea!=="ALL" && area!==fpArea) return;
     } else {
-      if(rp !== state.pin) return;
+      if(rp !== activePin) return;
     }
 
     const matchesDate = sameDateStr(createdDate, fpDate);
@@ -129,14 +140,14 @@ function renderMainMap() {
       if(fpDate && !matchesDate && !visitedOnTargetDate) return;
 
       const pinColor = isAdmin ? getRepColor(rp, i) : (visitedOnTargetDate ? "#10B981" : "#E5B842");
-      L.circleMarker(new Array(g.at(0),g.at(1)), {radius:8, fillColor:pinColor, color:"#FFFFFF", weight:2, fillOpacity:0.95})
+      L.circleMarker(new Array(g.at(0),g.at(1)), {radius:9, fillColor:pinColor, color:"#FFFFFF", weight:2, fillOpacity:0.95})
        .bindPopup(`<b>${c["اسم المحل"]}</b><br>المندوب: ${c["اسم المندوب"]}<br>المنطقة: ${area}<br>الحالة: ${visitedOnTargetDate?"✔ تمت الزيارة":"⏳ بانتظار الزيارة"}`)
        .addTo(mapInstance);
     }
   });
 
   state.visits.forEach(v => {
-    const rp = String(v["رمز المندوب"]).trim();
+    const rp = normalizeDigits(v["رمز المندوب"]);
     const cId = String(v["معرف الزبون"]).trim();
     const shop = shopMap[cId];
     const area = shop ? String(shop["المنطقة"]||"").trim() : "";
@@ -145,7 +156,7 @@ function renderMainMap() {
       if(fpRep!=="ALL" && rp!==fpRep) return;
       if(fpArea!=="ALL" && area!==fpArea) return;
     } else {
-      if(rp !== state.pin) return;
+      if(rp !== activePin) return;
     }
 
     const visitDate = v["التاريخ والوقت"];
@@ -169,20 +180,20 @@ function renderMainMap() {
     const tbody = document.getElementById("adminReportBody");
     tbody.innerHTML = "";
     state.reps.forEach((r, idx) => {
-      const rPin = String(r["رمز المندوب"]||r["الرمز السري"]).trim();
+      const rPin = normalizeDigits(r["رمز المندوب"]||r["الرمز السري"]);
       if(fpRep!=="ALL" && rPin!==fpRep) return;
       const rName = r["اسم المندوب"];
       const color = getRepColor(rPin, idx);
 
       const repNewShops = state.customers.filter(c => {
-        const matchPin = String(c["رمز المندوب"]).trim() === rPin;
+        const matchPin = normalizeDigits(c["رمز المندوب"]) === rPin;
         const matchArea = fpArea==="ALL" || String(c["المنطقة"]||"").trim()===fpArea;
         const matchDate = sameDateStr(c["التاريخ والوقت"] || c["تاريخ الإضافة"], fpDate);
         return matchPin && matchArea && matchDate;
       }).length;
 
       const repOldVisits = state.visits.filter(v => {
-        if(String(v["رمز المندوب"]).trim() !== rPin) return false;
+        if(normalizeDigits(v["رمز المندوب"]) !== rPin) return false;
         const cId = String(v["معرف الزبون"]).trim();
         const shop = shopMap[cId];
         const area = shop ? String(shop["المنطقة"]||"").trim() : "";
