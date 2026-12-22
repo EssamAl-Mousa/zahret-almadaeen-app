@@ -3,33 +3,90 @@ async function fetchAllData() {
   try {
     const res = await fetch(`${SCRIPT_URL}?action=getData`);
     const json = await res.json();
-    if(json.status==="success") { state.reps=json.reps||new Array(); state.customers=json.customers||new Array(); state.visits=json.visits||new Array(); updateRepBanner(); renderShops(); renderVisits(); if(state.pin==="9999") renderAdminMap(); }
+    if(json.status==="success") {
+      state.reps=json.reps||new Array();
+      state.customers=json.customers||new Array();
+      state.visits=json.visits||new Array();
+      updateRepBanner();
+      initMainMap();
+      renderShops();
+      renderVisits();
+    }
   } catch(e) { console.error(e); }
   document.getElementById("loader").style.display="none";
 }
 
-function initAdminView() {
-  if(state.pin!=="9999") { document.getElementById("adminLockMsg").style.display="block"; document.getElementById("adminContent").style.display="none"; return; }
-  document.getElementById("adminLockMsg").style.display="none"; document.getElementById("adminContent").style.display="block";
-  const sel = document.getElementById("adminRepFilter"); sel.innerHTML=`<option value="ALL">جميع المندوبين</option>`;
-  state.reps.forEach(r => { let o=document.createElement("option"); o.value=r["رمز المندوب"]||r["الرمز السري"]; o.textContent=r["اسم المندوب"]; sel.appendChild(o); });
-  document.getElementById("admTotalShops").textContent=state.customers.length; document.getElementById("admTodayVisits").textContent=state.visits.filter(v=>isToday(v["التاريخ والوقت"])).length;
-  setTimeout(()=>{ if(!mapInstance && typeof L!=="undefined"){ mapInstance=L.map('map').setView(new Array(36.2021,37.1343),12); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapInstance); } if(mapInstance){ mapInstance.invalidateSize(); renderAdminMap(); } }, 200);
+function initMainMap() {
+  const notice = document.getElementById("mapNotice");
+  const adminBox = document.getElementById("adminFilterBox");
+
+  if(!state.pin) {
+    notice.style.display="block";
+    notice.textContent="⚠️ يرجى إدخال الرمز السري من تبويب (الإعدادات) لعرض محلاتك على الخريطة.";
+    adminBox.style.display="none";
+  } else if(state.pin==="9999") {
+    notice.style.display="none";
+    adminBox.style.display="block";
+    const sel = document.getElementById("adminRepFilter");
+    const currentVal = sel.value;
+    sel.innerHTML=`<option value="ALL">عرض جميع المندوبين</option>`;
+    state.reps.forEach(r => {
+      let o=document.createElement("option");
+      o.value=r["رمز المندوب"]||r["الرمز السري"];
+      o.textContent=r["اسم المندوب"];
+      sel.appendChild(o);
+    });
+    if(currentVal) sel.value = currentVal;
+  } else {
+    notice.style.display="none";
+    adminBox.style.display="none";
+  }
+
+  setTimeout(()=>{
+    if(!mapInstance && typeof L!=="undefined"){
+      mapInstance=L.map('mainMap').setView(new Array(36.2021,37.1343),12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapInstance);
+    }
+    if(mapInstance){
+      mapInstance.invalidateSize();
+      renderMainMap();
+    }
+  }, 150);
 }
 
-function renderAdminMap() {
+function renderMainMap() {
   if(!mapInstance) return;
   mapInstance.eachLayer(l=>{ if(l instanceof L.CircleMarker) mapInstance.removeLayer(l); });
-  const fp = document.getElementById("adminRepFilter").value;
+
+  const isAdmin = state.pin==="9999";
+  const fp = isAdmin ? document.getElementById("adminRepFilter").value : state.pin;
+  let shownCount = 0;
+
   state.customers.forEach((c,i) => {
     const rp = String(c["رمز المندوب"]).trim();
-    if(fp!=="ALL" && rp!==String(fp).trim()) return;
+    if(!state.pin) return;
+    if(isAdmin) {
+      if(fp!=="ALL" && rp!==String(fp).trim()) return;
+    } else {
+      if(rp !== state.pin) return;
+    }
+
     const g = String(c["الموقع الجغرافي"]||"").split(",").map(Number);
     if(g.length===2 && !isNaN(g.at(0)) && !isNaN(g.at(1))) {
-      L.circleMarker(new Array(g.at(0),g.at(1)), {radius:8, fillColor:REP_COLORS.at(parseInt(rp||i)%REP_COLORS.length), color:"#fff", weight:2, fillOpacity:0.9})
-       .bindPopup(`<b>${c["اسم المحل"]}</b><br>المندوب: ${c["اسم المندوب"]}<br>المنطقة: ${c["المنطقة"]}`).addTo(mapInstance);
+      shownCount++;
+      const id = c["معرف الزيارة"]||c["معرف الزبون"];
+      const visitedToday = state.visits.some(v => String(v["معرف الزبون"])===String(id) && isToday(v["التاريخ والوقت"]));
+      const pinColor = isAdmin ? REP_COLORS.at(parseInt(rp||i)%REP_COLORS.length) : (visitedToday ? "#10B981" : "#E5B842");
+
+      L.circleMarker(new Array(g.at(0),g.at(1)), {radius:8, fillColor:pinColor, color:"#FFFFFF", weight:2, fillOpacity:0.95})
+       .bindPopup(`<b>${c["اسم المحل"]}</b><br>المندوب: ${c["اسم المندوب"]}<br>المنطقة: ${c["المنطقة"]||""}<br>الحالة اليوم: ${visitedToday?"✔ تمت الزيارة":"⏳ بانتظار الزيارة"}`)
+       .addTo(mapInstance);
     }
   });
+
+  document.getElementById("mapTotalShops").textContent = shownCount;
+  const myVisitsToday = state.visits.filter(v => (isAdmin || String(v["رمز المندوب"]).trim()===state.pin) && isToday(v["التاريخ والوقت"]));
+  document.getElementById("mapTodayVisits").textContent = myVisitsToday.length;
 }
 
 (function start() {
