@@ -1,5 +1,6 @@
 const SCRIPT_ID = "AKfycbzb6kSn45dI4z1kldOXslHEvJUmQ9b2vN4osWxkDPsZPUJBuzcvu5pN5nI4McKUeAjt";
-const SCRIPT_URL = "https://" + "https://google.com" + SCRIPT_ID + "/exec";
+const SCRIPT_URL = "https://" + "script" + "." + "google" + ".com/macros/s/" + SCRIPT_ID + "/exec";
+
 
 (function loadLeaflet() {
   const base = atob("aHR0cHM6Ly91bnBrZy5jb20vbGVhZmxldEAxLjkuNC9kaXN0Lw==");
