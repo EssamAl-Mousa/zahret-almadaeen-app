@@ -122,7 +122,6 @@ function initMainMap() {
     }, 150);
   });
 }
-
 function renderMainMap() {
   if(!mapInstance) return;
   mapInstance.eachLayer(l=>{ if(l instanceof L.CircleMarker) mapInstance.removeLayer(l); });
@@ -254,7 +253,7 @@ function renderMainMap() {
   });
   document.getElementById("setPin").value = state.pin;
   document.getElementById("setArea").value = state.area;
-document.addEventListener("click", e => { if(!e.target.closest(".dropdown-wrap")) document.getElementById("areaDropdown").style.display="none"; });
-if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ state.currentGps=${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}; document.getElementById("newShopGps").value=state.currentGps; }, null, {enableHighAccuracy:true});
-fetchAllData();
+  document.addEventListener("click", e => { if(!e.target.closest(".dropdown-wrap")) document.getElementById("areaDropdown").style.display="none"; });
+  if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ state.currentGps=`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`; document.getElementById("newShopGps").value=state.currentGps; }, null, {enableHighAccuracy:true});
+  fetchAllData();
 })();
