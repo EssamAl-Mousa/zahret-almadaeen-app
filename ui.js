@@ -1,22 +1,18 @@
 document.getElementById("appRoot").innerHTML = `
-<section id="view-settings" class="view-section active">
-  <div class="card">
-    <h3 style="margin-top:0;color:var(--accent-mint);">إعدادات الجولة اليومية</h3>
-    <label>الرمز السري للمندوب (PIN)</label>
-    <input type="text" id="setPin" placeholder="أدخل الرمز السري (مثلاً 101)">
-    <label>منطقة اليوم (اضغط للاختيار أو اكتب للبحث)</label>
-    <div class="dropdown-wrap">
-      <input type="text" id="setArea" placeholder="اختر أو اكتب اسم الحي..." onfocus="filterAreas()" oninput="filterAreas()" autocomplete="off">
-      <div class="area-list" id="areaDropdown"></div>
-    </div>
-    <label>يوم الجولة</label>
-    <div class="btn-group" id="dayButtons"></div>
-    <button class="btn-primary" type="button" onclick="saveSettings()">حفظ الإعدادات وبدء العمل</button>
+<section id="view-map" class="view-section active">
+  <div id="mapNotice" class="badge-guide" style="display:none;"></div>
+  <div id="adminFilterBox" class="card" style="display:none; padding:10px;">
+    <label style="margin-bottom:4px;">👑 وضع المدير: تصفية الخريطة حسب المندوب</label>
+    <select id="adminRepFilter" style="margin-bottom:0;" onchange="renderMainMap()"><option value="ALL">عرض جميع المندوبين</option></select>
   </div>
-  <div class="card" id="repInfoCard" style="display:none;"><div style="font-size:0.9rem;">المندوب النشط: <strong id="activeRepName" style="color:var(--accent-mint);"></strong></div></div>
+  <div id="mainMap"></div>
+  <div class="stat-grid">
+    <div class="stat-box"><span class="stat-num" id="mapTotalShops">0</span><span class="stat-label">إجمالي المحلات المعروضة</span></div>
+    <div class="stat-box"><span class="stat-num" id="mapTodayVisits">0</span><span class="stat-label">زيارات اليوم</span></div>
+  </div>
 </section>
 <section id="view-shops" class="view-section">
-  <div class="badge-guide">📍 محلات المنطقة المختارة فقط. اضغط على المحل لتسجيل زيارة جديدة له.</div>
+  <div class="badge-guide">📍 محلات المنطقة المختارة في الإعدادات. اضغط على المحل لتسجيل زيارة.</div>
   <input type="text" id="searchShop" placeholder="🔍 بحث باسم المحل..." oninput="renderShops()">
   <div id="shopsContainer"></div>
 </section>
@@ -34,23 +30,31 @@ document.getElementById("appRoot").innerHTML = `
 <section id="view-visits" class="view-section">
   <div class="stat-grid">
     <div class="stat-box"><span class="stat-num" id="todayCount">0</span><span class="stat-label">زيارات اليوم</span></div>
-    <div class="stat-box"><span class="stat-num" id="monthCount">0</span><span class="stat-label">إنجازي الشهري</span></div>
+    <div class="stat-box"><span class="stat-num" id="monthCount">0</span><span class="stat-label">إنجازي الشهري (للراتب)</span></div>
   </div>
   <div id="todayVisitsContainer"></div>
 </section>
-<section id="view-admin" class="view-section">
-  <div id="adminLockMsg" class="badge-warn">🔒 مخصصة للمدير (أدخل 9999 في الإعدادات).</div>
-  <div id="adminContent" style="display:none;">
-    <div id="map"></div>
-    <div class="card"><label>تصفية حسب المندوب</label><select id="adminRepFilter" onchange="renderAdminMap()"><option value="ALL">جميع المندوبين</option></select></div>
-    <div class="stat-grid">
-      <div class="stat-box"><span class="stat-num" id="admTotalShops">0</span><span class="stat-label">إجمالي المحلات</span></div>
-      <div class="stat-box"><span class="stat-num" id="admTodayVisits">0</span><span class="stat-label">زيارات اليوم</span></div>
-    </div>
+<section id="view-settings" class="view-section">
+  <div class="card" style="text-align:center;">
+    <img src="logo.png" alt="زهرة المدائن" style="width:90px; height:90px; border-radius:16px; border:2px solid var(--accent-gold); margin-bottom:8px;" onerror="this.style.display='none'">
+    <h3 style="margin:0; color:var(--accent-gold);">شركة زهرة المدائن للتجارة والتوزيع</h3>
   </div>
+  <div class="card">
+    <label>الرمز السري للمندوب أو المدير (PIN)</label>
+    <input type="text" id="setPin" placeholder="أدخل الرمز السري (مثلاً 101)">
+    <label>منطقة اليوم (لقائمة محلات المنطقة)</label>
+    <div class="dropdown-wrap">
+      <input type="text" id="setArea" placeholder="اختر أو اكتب اسم الحي..." onfocus="filterAreas()" oninput="filterAreas()" autocomplete="off">
+      <div class="area-list" id="areaDropdown"></div>
+    </div>
+    <label>يوم الجولة</label>
+    <div class="btn-group" id="dayButtons"></div>
+    <button class="btn-primary" type="button" onclick="saveSettings()">حفظ الإعدادات وعرض الخريطة</button>
+  </div>
+  <div class="card" id="repInfoCard" style="display:none;"><div style="font-size:0.9rem;">المستخدم النشط: <strong id="activeRepName" style="color:var(--accent-gold);"></strong></div></div>
 </section>
 <div class="modal" id="visitModal"><div class="modal-content">
-  <div style="display:flex;justify-content:space-between;margin-bottom:12px;"><h3 id="modalShopTitle" style="margin:0;color:var(--accent-mint);">تسجيل زيارة</h3><button type="button" onclick="closeVisitModal()" style="background:none;border:none;color:#fff;font-size:1.2rem;">✖</button></div>
+  <div style="display:flex;justify-content:space-between;margin-bottom:12px;"><h3 id="modalShopTitle" style="margin:0;color:var(--accent-gold);">تسجيل زيارة</h3><button type="button" onclick="closeVisitModal()" style="background:none;border:none;color:#fff;font-size:1.2rem;">✖</button></div>
   <div id="distanceStatus" class="badge-guide">📡 جاري التحقق من المسافة...</div>
   <label>تصنيف الزبون *</label>
   <div class="btn-group"><button type="button" class="toggle-btn" onclick="selectStatus('زبون متعامل',this)">زبون متعامل</button><button type="button" class="toggle-btn" onclick="selectStatus('زبون غير متعامل',this)">زبون غير متعامل</button></div>
@@ -68,11 +72,11 @@ document.getElementById("appRoot").innerHTML = `
   <button class="btn-primary" type="button" onclick="submitVisit()">حفظ الزيارة</button>
 </div></div>
 <nav class="bottom-nav">
-  <button class="nav-item active" type="button" onclick="switchTab('settings',this)"><span class="nav-icon">⚙️</span>الإعدادات</button>
+  <button class="nav-item active" type="button" onclick="switchTab('map',this)"><span class="nav-icon">🗺️</span>الخريطة</button>
   <button class="nav-item" type="button" onclick="switchTab('shops',this)"><span class="nav-icon">🏪</span>محلات المنطقة</button>
   <button class="nav-item center-add" type="button" onclick="switchTab('new',this)"><span class="nav-icon">➕</span>محل جديد</button>
   <button class="nav-item" type="button" onclick="switchTab('visits',this)"><span class="nav-icon">📋</span>زيارات اليوم</button>
-  <button class="nav-item" type="button" onclick="switchTab('admin',this)"><span class="nav-icon">🗺️</span>المدير</button>
+  <button class="nav-item" type="button" onclick="switchTab('settings',this)"><span class="nav-icon">⚙️</span>الإعدادات</button>
 </nav>`;
 
 function filterAreas() {
@@ -91,17 +95,17 @@ function filterAreas() {
 function saveSettings() {
   state.pin = document.getElementById("setPin").value.trim();
   state.area = document.getElementById("setArea").value.trim();
-  if(!state.pin) return alert("أدخل الرمز السري");
+  if(!state.pin) return alert("يرجى إدخال الرمز السري");
   localStorage.setItem("repPin", state.pin); localStorage.setItem("repArea", state.area); localStorage.setItem("repDay", state.day);
-  updateRepBanner(); renderShops(); renderVisits(); alert("تم الحفظ");
+  updateRepBanner(); renderShops(); renderVisits();
   const btns = document.querySelectorAll(".nav-item");
-  switchTab(state.pin==="9999"?"admin":"shops", btns.item(state.pin==="9999"?4:1));
+  switchTab("map", btns.item(0));
 }
 
 function updateRepBanner() {
   const rep = state.reps.find(r => String(r["الرمز السري"]||r["رمز المندوب"]).trim()===state.pin);
   const card = document.getElementById("repInfoCard");
-  if(state.pin==="9999") { card.style.display="block"; document.getElementById("activeRepName").textContent="المدير العام"; }
+  if(state.pin==="9999") { card.style.display="block"; document.getElementById("activeRepName").textContent="المدير العام (صلاحية كاملة)"; }
   else if(rep) { card.style.display="block"; document.getElementById("activeRepName").textContent=rep["اسم المندوب"]; }
 }
 
@@ -110,7 +114,9 @@ function switchTab(tab, btn) {
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
   document.getElementById("view-"+tab).classList.add("active");
   if(btn) btn.classList.add("active");
-  const t = {settings:"الإعدادات",shops:"محلات المنطقة",new:"محل جديد",visits:"زيارات اليوم",admin:"لوحة المدير"};
+  const t = {map:"خريطة الانتشار",shops:"محلات المنطقة",new:"إضافة محل جديد",visits:"زيارات اليوم",settings:"الإعدادات"};
   document.getElementById("headerTitle").textContent = t[tab];
-  if(tab==="shops") renderShops(); if(tab==="visits") renderVisits(); if(tab==="admin") initAdminView();
+  if(tab==="map") initMainMap();
+  if(tab==="shops") renderShops();
+  if(tab==="visits") renderVisits();
 }
