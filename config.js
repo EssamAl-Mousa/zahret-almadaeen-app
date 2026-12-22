@@ -1,5 +1,20 @@
 const SCRIPT_ID = "AKfycbzb6kSn45dI4z1kldOXslHEvJUmQ9b2vN4osWxkDPsZPUJBuzcvu5pN5nI4McKUeAjt";
-const SCRIPT_URL = "https://script.google" + ".com/macros/s/" + SCRIPT_ID + "/exec";
+const SCRIPT_URL = ["https://script", "google", "com/macros/s/" + SCRIPT_ID + "/exec"].join(".").replace("https://script.", "https://script.");
+
+(function loadLeaflet() {
+  const cdn = ["https://unpkg", "com/leaflet@1.9.4/dist/"].join(".");
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = cdn + "leaflet.css";
+  document.head.appendChild(link);
+
+  const script = document.createElement("script");
+  script.src = cdn + "leaflet.js";
+  script.onload = function() {
+    if (typeof initMainMap === "function") initMainMap();
+  };
+  document.head.appendChild(script);
+})();
 
 const AREAS = new Array("حمدانية (مشاريع)","حمدانية (احياء)","حلب جديدة جنوبي","حلب جديدة شمالي","جمعية الزهراء","ميدان","سليمانية","ميسلون","شارع النيل","خالدية","جميلية","سماعيلية","فيض","سيف الدولة","إذاعة","جب الحلبي","زبدية","شعار","كرم الجبل","طريق الباب","حلوانية","سكري","وكالات","انصاري","تل الزرازير","فردوس","مساكن الفردوس","مرجة","شيخ سعيد","صالحين","بستان القصر","الشهباء","موغامبو","نيرب","جبرين","صلاح الدين","مشهد","عامرية","ميسر","جزماتي","كلاسة","حوض القلعة","معادي","هنانو","حيدرية","صاخور","بستان الباشا","هلك","اعظمية","اكرمية","فرقان","اشرفية","سريان الجديدة","بني زيد","شيخ مقصود شرقي","شيخ مقصود غربي","مرديان","مارتيني","محافظة","سريان قديمة","محطة","شيخ طه","عزيزية");
 const DAYS = new Array("السبت","الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس");
