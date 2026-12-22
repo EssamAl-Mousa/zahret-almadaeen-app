@@ -152,3 +152,12 @@ function updateRepBanner() {
 
 function switchTab(tab, btn) {
   document.querySelectorAll(".view-section").forEach(s=>s.classList.remove("active"));
+document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
+document.getElementById("view-"+tab).classList.add("active");
+if(btn) btn.classList.add("active");
+const t = {map:"خريطة الانتشار",shops:"محلات المنطقة",new:"إضافة محل جديد",visits:"زيارات اليوم",settings:"الإعدادات"};
+document.getElementById("headerTitle").textContent = t[tab];
+if(tab==="map") initMainMap();
+if(tab==="shops") renderShops();
+if(tab==="visits") renderVisits();
+}
