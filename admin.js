@@ -1,243 +1,30 @@
-function normalizeDigits(str) {
-  return String(str || "")
-    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
-    .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
-    .trim();
-}
-
-function sameDateStr(rawDate, targetYMD) {
-  if(!targetYMD) return true;
-  if(!rawDate) return false;
-  const d = new Date(rawDate);
-  if(isNaN(d.getTime())) return false;
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}` === targetYMD;
-}
-
-function getRepColor(pin, idx) {
-  const num = parseInt(normalizeDigits(pin).replace(/\D/g, ""), 10);
-  const index = isNaN(num) ? idx : num;
-  return REP_COLORS.at(index % REP_COLORS.length);
-}
-
-async function fetchAllData() {
-  document.getElementById("loader").style.display="flex";
-  try {
-    const res = await fetch(`${SCRIPT_URL}?action=getData&t=${Date.now()}`);
-    const json = await res.json();
-    if(json.status==="success") {
-      state.reps=json.reps||new Array();
-      state.customers=json.customers||new Array();
-      state.visits=json.visits||new Array();
-      updateRepBanner();
-      initMainMap();
-      renderShops();
-      renderVisits();
-    }
-  } catch(e) { console.error(e); }
-  document.getElementById("loader").style.display="none";
-}
-
-function initMainMap() {
-  state.pin = normalizeDigits(state.pin);
-  const notice = document.getElementById("mapNotice");
-  const adminBox = document.getElementById("adminFilterBox");
-  const reportSec = document.getElementById("adminReportSection");
-
-  if(!state.pin) {
-    notice.style.display="block";
-    notice.textContent="⚠️ يرجى إدخال الرمز السري من تبويب (الإعدادات) لعرض محلاتك على الخريطة.";
-    adminBox.style.display="none";
-    reportSec.style.display="none";
-  } else if(state.pin==="9999") {
-    notice.style.display="none";
-    adminBox.style.display="block";
-    reportSec.style.display="block";
-
-    const repSel = document.getElementById("adminRepFilter");
-    const curRep = repSel.value;
-    repSel.innerHTML=`<option value="ALL">عرض جميع المندوبين</option>`;
-    state.reps.forEach(r => {
-      let o=document.createElement("option");
-      o.value=normalizeDigits(r["رمز المندوب"]||r["الرمز السري"]);
-      o.textContent=r["اسم المندوب"];
-      repSel.appendChild(o);
-    });
-    if(curRep) repSel.value = curRep;
-
-    const areaSel = document.getElementById("adminAreaFilter");
-    const curArea = areaSel.value;
-    areaSel.innerHTML=`<option value="ALL">جميع المناطق</option>`;
-    AREAS.forEach(a => {
-      let o=document.createElement("option");
-      o.value=a; o.textContent=a;
-      areaSel.appendChild(o);
-    });
-    if(curArea) areaSel.value = curArea;
-  } else {
-    notice.style.display="none";
-    adminBox.style.display="none";
-    reportSec.style.display="none";
-  }
-
-    setTimeout(()=>{
-    if(!mapInstance && typeof L!=="undefined"){
-      const gMap = L.tileLayer(atob("aHR0cHM6Ly9tdDEuZ29vZ2xlLmNvbS92dC9seXJzPW0meD17eH0meT17eX0mej17en0="), { maxZoom: 20 });
-      const gSat = L.tileLayer(atob("aHR0cHM6Ly9tdDEuZ29vZ2xlLmNvbS92dC9seXJzPXkmeD17eH0meT17eX0mej17en0="), { maxZoom: 20 });
-
-      mapInstance = L.map('mainMap', {
-        center: new Array(36.2021, 37.1343),
-        zoom: 13,
-        layers: new Array(gSat)
-      });
-
-      const baseMaps = {
-        "🛰️ قمر صناعي (Satellite)": gSat,
-        "🗺️ خريطة (Map)": gMap
-      };
-      L.control.layers(baseMaps, null, { position: 'topleft' }).addTo(mapInstance);
-    }
-    if(mapInstance){
-      mapInstance.invalidateSize();
-      renderMainMap();
-    }
-  }, 200);
-
-
-function renderMainMap() {
-  if(!mapInstance) return;
-  mapInstance.eachLayer(l=>{ if(l instanceof L.CircleMarker) mapInstance.removeLayer(l); });
-
-  const activePin = normalizeDigits(state.pin);
-  const isAdmin = activePin==="9999";
-  const fpRep = isAdmin ? normalizeDigits(document.getElementById("adminRepFilter").value) : activePin;
-  const fpArea = isAdmin ? document.getElementById("adminAreaFilter").value : "ALL";
-  const fpDate = isAdmin ? document.getElementById("adminDateFilter").value : "";
-
-  const shopMap = {};
-  state.customers.forEach(c => {
-    const id = String(c["معرف الزيارة"]||c["معرف الزبون"]).trim();
-    shopMap[id] = c;
-  });
-
-  let totalNewShops = 0;
-  let totalOldVisits = 0;
-
-  state.customers.forEach((c,i) => {
-    const rp = normalizeDigits(c["رمز المندوب"]);
-    const area = String(c["المنطقة"]||"").trim();
-    const createdDate = c["التاريخ والوقت"] || c["تاريخ الإضافة"];
-
-    if(!activePin) return;
-    if(isAdmin) {
-      if(fpRep!=="ALL" && rp!==fpRep) return;
-      if(fpArea!=="ALL" && area!==fpArea) return;
-    } else {
-      if(rp !== activePin) return;
-    }
-
-    const matchesDate = sameDateStr(createdDate, fpDate);
-    if(matchesDate) totalNewShops++;
-
-    const g = String(c["الموقع الجغرافي"]||"").split(",").map(Number);
-    if(g.length===2 && !isNaN(g.at(0)) && !isNaN(g.at(1))) {
-      const id = String(c["معرف الزيارة"]||c["معرف الزبون"]).trim();
-      const visitedOnTargetDate = state.visits.some(v => String(v["معرف الزبون"]).trim()===id && (fpDate ? sameDateStr(v["التاريخ والوقت"], fpDate) : isToday(v["التاريخ والوقت"])));
-      
-      if(fpDate && !matchesDate && !visitedOnTargetDate) return;
-
-      const pinColor = isAdmin ? getRepColor(rp, i) : (visitedOnTargetDate ? "#10B981" : "#E5B842");
-      L.circleMarker(new Array(g.at(0),g.at(1)), {radius:9, fillColor:pinColor, color:"#FFFFFF", weight:2, fillOpacity:0.95})
-       .bindPopup(`<b>${c["اسم المحل"]}</b><br>المندوب: ${c["اسم المندوب"]}<br>المنطقة: ${area}<br>الحالة: ${visitedOnTargetDate?"✔ تمت الزيارة":"⏳ بانتظار الزيارة"}`)
-       .addTo(mapInstance);
-    }
-  });
-
-  state.visits.forEach(v => {
-    const rp = normalizeDigits(v["رمز المندوب"]);
-    const cId = String(v["معرف الزبون"]).trim();
-    const shop = shopMap[cId];
-    const area = shop ? String(shop["المنطقة"]||"").trim() : "";
-
-    if(isAdmin) {
-      if(fpRep!=="ALL" && rp!==fpRep) return;
-      if(fpArea!=="ALL" && area!==fpArea) return;
-    } else {
-      if(rp !== activePin) return;
-    }
-
-    const visitDate = v["التاريخ والوقت"];
-    if(fpDate) {
-      if(!sameDateStr(visitDate, fpDate)) return;
-    } else if(!isAdmin) {
-      if(!isToday(visitDate)) return;
-    }
-
-    const shopCreatedDate = shop ? (shop["التاريخ والوقت"] || shop["تاريخ الإضافة"]) : null;
-    const isSameDayAsCreation = shopCreatedDate && visitDate && (new Date(shopCreatedDate).toDateString() === new Date(visitDate).toDateString());
-    if(!isSameDayAsCreation) {
-      totalOldVisits++;
-    }
-  });
-
-  document.getElementById("mapNewShops").textContent = totalNewShops;
-  document.getElementById("mapOldVisits").textContent = totalOldVisits;
-
-  if(isAdmin) {
-    const tbody = document.getElementById("adminReportBody");
-    tbody.innerHTML = "";
-    state.reps.forEach((r, idx) => {
-      const rPin = normalizeDigits(r["رمز المندوب"]||r["الرمز السري"]);
-      if(fpRep!=="ALL" && rPin!==fpRep) return;
-      const rName = r["اسم المندوب"];
-      const color = getRepColor(rPin, idx);
-
-      const repNewShops = state.customers.filter(c => {
-        const matchPin = normalizeDigits(c["رمز المندوب"]) === rPin;
-        const matchArea = fpArea==="ALL" || String(c["المنطقة"]||"").trim()===fpArea;
-        const matchDate = sameDateStr(c["التاريخ والوقت"] || c["تاريخ الإضافة"], fpDate);
-        return matchPin && matchArea && matchDate;
-      }).length;
-
-      const repOldVisits = state.visits.filter(v => {
-        if(normalizeDigits(v["رمز المندوب"]) !== rPin) return false;
-        const cId = String(v["معرف الزبون"]).trim();
-        const shop = shopMap[cId];
-        const area = shop ? String(shop["المنطقة"]||"").trim() : "";
-        if(fpArea!=="ALL" && area!==fpArea) return false;
-        if(fpDate && !sameDateStr(v["التاريخ والوقت"], fpDate)) return false;
-
-        const shopCreatedDate = shop ? (shop["التاريخ والوقت"] || shop["تاريخ الإضافة"]) : null;
-        const isSameDayAsCreation = shopCreatedDate && v["التاريخ والوقت"] && (new Date(shopCreatedDate).toDateString() === new Date(v["التاريخ والوقت"]).toDateString());
-        return !isSameDayAsCreation;
-      }).length;
-
-      const tr = document.createElement("tr");
-      tr.style.borderBottom = "1px solid var(--border)";
-      tr.innerHTML = `
-        <td style="padding:8px 4px;"><span style="display:inline-block; width:16px; height:16px; border-radius:50%; background:${color}; border:2px solid #fff;"></span></td>
-        <td style="padding:8px 4px; font-weight:700;">${rName}</td>
-        <td style="padding:8px 4px; color:var(--accent-gold); font-weight:700;">${rPin}</td>
-        <td style="padding:8px 4px; text-align:center; font-weight:800;">${repNewShops}</td>
-        <td style="padding:8px 4px; text-align:center; font-weight:800;">${repOldVisits}</td>
-      `;
-      tbody.appendChild(tr);
-    });
-  }
-}
-
-(function start() {
-  const dc = document.getElementById("dayButtons");
-  DAYS.forEach(d => {
-    let b = document.createElement("button"); b.type="button"; b.className="toggle-btn"+(d===state.day?" selected":""); b.textContent=d;
-    b.onclick = () => { document.querySelectorAll("#dayButtons .toggle-btn").forEach(x=>x.classList.remove("selected")); b.classList.add("selected"); state.day=d; };
-    dc.appendChild(b);
-  });
-  document.getElementById("setPin").value = state.pin;
-  document.getElementById("setArea").value = state.area;
-  document.addEventListener("click", e => { if(!e.target.closest(".dropdown-wrap")) document.getElementById("areaDropdown").style.display="none"; });
-  if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ state.currentGps=`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`; document.getElementById("newShopGps").value=state.currentGps; }, null, {enableHighAccuracy:true});
-  fetchAllData();
-})();
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>زهرة المدائن - تتبع المندوبين</title>
+<link rel="stylesheet" href="https://unpkg.com" />
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="loader" id="loader">⏳ جاري المزامنة والحفظ...</div>
+<header class="app-header">
+  <div style="display:flex; align-items:center; gap:10px;">
+    <img src="logo.png" alt="شعار زهرة المدائن" style="height:36px; width:36px; border-radius:8px; object-fit:cover; border:1px solid #E5B842;" onerror="this.style.display='none'">
+    <div>
+      <div style="font-size:0.72rem; color:#E5B842; font-weight:700;">زهرة المدائن</div>
+      <h1 id="headerTitle" style="margin:0; font-size:0.95rem;">خريطة الانتشار</h1>
+    </div>
+  </div>
+  <button class="sync-btn" type="button" onclick="fetchAllData()">🔄 تحديث</button>
+</header>
+<div id="appRoot"></div>
+<script src="https://unpkg.com"></script>
+<script src="config.js"></script>
+<script src="ui.js"></script>
+<script src="shops.js"></script>
+<script src="visits.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
