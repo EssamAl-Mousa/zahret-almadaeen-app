@@ -1,21 +1,58 @@
 document.getElementById("appRoot").innerHTML = `
 <section id="view-map" class="view-section active">
   <div id="mapNotice" class="badge-guide" style="display:none;"></div>
-  <div id="adminFilterBox" class="card" style="display:none; padding:10px;">
-    <label style="margin-bottom:4px;">👑 وضع المدير: تصفية الخريطة حسب المندوب</label>
-    <select id="adminRepFilter" style="margin-bottom:0;" onchange="renderMainMap()"><option value="ALL">عرض جميع المندوبين</option></select>
+  
+  <div id="adminFilterBox" class="card" style="display:none; padding:12px;">
+    <h4 style="margin:0 0 10px 0; color:var(--accent-gold);">👑 لوحة تحكم وتقارير المشرف</h4>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div>
+        <label style="margin-bottom:4px;">المندوب</label>
+        <select id="adminRepFilter" style="margin-bottom:8px; padding:8px;" onchange="renderMainMap()"><option value="ALL">جميع المندوبين</option></select>
+      </div>
+      <div>
+        <label style="margin-bottom:4px;">المنطقة</label>
+        <select id="adminAreaFilter" style="margin-bottom:8px; padding:8px;" onchange="renderMainMap()"><option value="ALL">جميع المناطق</option></select>
+      </div>
+    </div>
+    <label style="margin-bottom:4px;">التاريخ (اتركه فارغاً لعرض الكل)</label>
+    <div style="display:flex; gap:8px;">
+      <input type="date" id="adminDateFilter" style="margin-bottom:0; padding:8px;" onchange="renderMainMap()">
+      <button type="button" onclick="document.getElementById('adminDateFilter').value=''; renderMainMap();" style="background:var(--bg-input); border:1px solid var(--border); color:var(--accent-gold); border-radius:10px; padding:0 12px; font-weight:700; cursor:pointer;">الكل</button>
+    </div>
   </div>
+
   <div id="mainMap"></div>
+
   <div class="stat-grid">
-    <div class="stat-box"><span class="stat-num" id="mapTotalShops">0</span><span class="stat-label">إجمالي المحلات المعروضة</span></div>
-    <div class="stat-box"><span class="stat-num" id="mapTodayVisits">0</span><span class="stat-label">زيارات اليوم</span></div>
+    <div class="stat-box"><span class="stat-num" id="mapNewShops">0</span><span class="stat-label">محلات جديدة مضافة</span></div>
+    <div class="stat-box"><span class="stat-num" id="mapOldVisits">0</span><span class="stat-label">زيارات محلات قديمة</span></div>
+  </div>
+
+  <div id="adminReportSection" style="display:none;">
+    <div class="card" style="overflow-x:auto;">
+      <h4 style="margin:0 0 10px 0; color:var(--accent-gold);">📊 تقرير المندوبين (الألوان، الرموز، والإنجاز)</h4>
+      <table style="width:100%; border-collapse:collapse; font-size:0.82rem; text-align:right;">
+        <thead>
+          <tr style="border-bottom:1px solid var(--accent-gold); color:var(--accent-gold);">
+            <th style="padding:8px 4px;">اللون</th>
+            <th style="padding:8px 4px;">المندوب</th>
+            <th style="padding:8px 4px;">الرمز</th>
+            <th style="padding:8px 4px;">محلات جديدة</th>
+            <th style="padding:8px 4px;">زيارات قديمة</th>
+          </tr>
+        </thead>
+        <tbody id="adminReportBody"></tbody>
+      </table>
+    </div>
   </div>
 </section>
+
 <section id="view-shops" class="view-section">
   <div class="badge-guide">📍 محلات المنطقة المختارة في الإعدادات. اضغط على المحل لتسجيل زيارة.</div>
   <input type="text" id="searchShop" placeholder="🔍 بحث باسم المحل..." oninput="renderShops()">
   <div id="shopsContainer"></div>
 </section>
+
 <section id="view-new" class="view-section">
   <div class="badge-warn">⚠️ لإضافة محل جديد لأول مرة فقط. المحلات المسجلة مسبقاً تُسجل زيارتها من "محلات المنطقة".</div>
   <div class="card">
@@ -27,6 +64,7 @@ document.getElementById("appRoot").innerHTML = `
     <button class="btn-primary" type="button" onclick="submitNewCustomer()">حفظ المحل والانتقال لتسجيل الزيارة</button>
   </div>
 </section>
+
 <section id="view-visits" class="view-section">
   <div class="stat-grid">
     <div class="stat-box"><span class="stat-num" id="todayCount">0</span><span class="stat-label">زيارات اليوم</span></div>
@@ -34,6 +72,7 @@ document.getElementById("appRoot").innerHTML = `
   </div>
   <div id="todayVisitsContainer"></div>
 </section>
+
 <section id="view-settings" class="view-section">
   <div class="card" style="text-align:center;">
     <img src="logo.png" alt="زهرة المدائن" style="width:90px; height:90px; border-radius:16px; border:2px solid var(--accent-gold); margin-bottom:8px;" onerror="this.style.display='none'">
@@ -53,6 +92,7 @@ document.getElementById("appRoot").innerHTML = `
   </div>
   <div class="card" id="repInfoCard" style="display:none;"><div style="font-size:0.9rem;">المستخدم النشط: <strong id="activeRepName" style="color:var(--accent-gold);"></strong></div></div>
 </section>
+
 <div class="modal" id="visitModal"><div class="modal-content">
   <div style="display:flex;justify-content:space-between;margin-bottom:12px;"><h3 id="modalShopTitle" style="margin:0;color:var(--accent-gold);">تسجيل زيارة</h3><button type="button" onclick="closeVisitModal()" style="background:none;border:none;color:#fff;font-size:1.2rem;">✖</button></div>
   <div id="distanceStatus" class="badge-guide">📡 جاري التحقق من المسافة...</div>
@@ -71,6 +111,7 @@ document.getElementById("appRoot").innerHTML = `
   <label>ملاحظات</label><input type="text" id="visitNotes" placeholder="ملاحظات...">
   <button class="btn-primary" type="button" onclick="submitVisit()">حفظ الزيارة</button>
 </div></div>
+
 <nav class="bottom-nav">
   <button class="nav-item active" type="button" onclick="switchTab('map',this)"><span class="nav-icon">🗺️</span>الخريطة</button>
   <button class="nav-item" type="button" onclick="switchTab('shops',this)"><span class="nav-icon">🏪</span>محلات المنطقة</button>
@@ -111,12 +152,3 @@ function updateRepBanner() {
 
 function switchTab(tab, btn) {
   document.querySelectorAll(".view-section").forEach(s=>s.classList.remove("active"));
-  document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
-  document.getElementById("view-"+tab).classList.add("active");
-  if(btn) btn.classList.add("active");
-  const t = {map:"خريطة الانتشار",shops:"محلات المنطقة",new:"إضافة محل جديد",visits:"زيارات اليوم",settings:"الإعدادات"};
-  document.getElementById("headerTitle").textContent = t[tab];
-  if(tab==="map") initMainMap();
-  if(tab==="shops") renderShops();
-  if(tab==="visits") renderVisits();
-}
