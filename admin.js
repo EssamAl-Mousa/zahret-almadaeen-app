@@ -47,12 +47,15 @@ async function fetchAllData() {
       state.reps=json.reps||new Array();
       state.customers=json.customers||new Array();
       state.visits=json.visits||new Array();
+      alert("تم جلب البيانات بنجاح! عدد المحلات الواصلة من قاعدة البيانات: " + state.customers.length);
       updateRepBanner();
       initMainMap();
       renderShops();
       renderVisits();
     }
-  } catch(e) { console.error(e); }
+  } catch(e) {
+    alert("خطأ في الاتصال بالرابط: " + e.message);
+  }
   document.getElementById("loader").style.display="none";
 }
 
