@@ -1,4 +1,5 @@
-const SCRIPT_URL = atob("aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J6YjZrU240NWRJNHoxa2xkT1hzbEhFdkpVbVE5YjJ2TjRvc1d4a0RQc1pQVUpCdXpjdnU1cE41bkk0TWMLVWVBamV0L2V4ZWM=".replace("TWMLVWVBamV0", "TWNLVWVBamV0"));
+const SCRIPT_ID = "AKfycbzb6kSn45dI4z1kldOXslHEvJUmQ9b2vN4osWxkDPsZPUJBuzcvu5pN5nI4McKUeAjt";
+const SCRIPT_URL = "https://" + "https://google.com" + SCRIPT_ID + "/exec";
 
 (function loadLeaflet() {
   const base = atob("aHR0cHM6Ly91bnBrZy5jb20vbGVhZmxldEAxLjkuNC9kaXN0Lw==");
