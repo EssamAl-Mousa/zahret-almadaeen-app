@@ -1,15 +1,13 @@
-const SCRIPT_ID = "AKfycbzb6kSn45dI4z1kldOXslHEvJUmQ9b2vN4osWxkDPsZPUJBuzcvu5pN5nI4McKUeAjt";
-const SCRIPT_URL = ["https://script", "google", "com/macros/s/" + SCRIPT_ID + "/exec"].join(".").replace("https://script.", "https://script.");
+const SCRIPT_URL = "https://google.com";
 
 (function loadLeaflet() {
-  const cdn = ["https://unpkg", "com/leaflet@1.9.4/dist/"].join(".");
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = cdn + "leaflet.css";
+  link.href = "https://unpkg.com";
   document.head.appendChild(link);
 
   const script = document.createElement("script");
-  script.src = cdn + "leaflet.js";
+  script.src = "https://unpkg.com";
   script.onload = function() {
     if (typeof initMainMap === "function") initMainMap();
   };
