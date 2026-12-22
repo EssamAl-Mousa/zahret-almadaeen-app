@@ -82,20 +82,29 @@ function initMainMap() {
     reportSec.style.display="none";
   }
 
-  setTimeout(()=>{
+    setTimeout(()=>{
     if(!mapInstance && typeof L!=="undefined"){
-      mapInstance=L.map('mainMap').setView(new Array(36.2021,37.1343),13);
-      const satBase = "https://" + "https://arcgisonline.com{z}/{y}/{x}";
-      const satLabels = "https://" + "https://arcgisonline.com{z}/{y}/{x}";
-      L.tileLayer(satBase, { maxZoom: 19 }).addTo(mapInstance);
-      L.tileLayer(satLabels, { maxZoom: 19 }).addTo(mapInstance);
+      const gMap = L.tileLayer(atob("aHR0cHM6Ly9tdDEuZ29vZ2xlLmNvbS92dC9seXJzPW0meD17eH0meT17eX0mej17en0="), { maxZoom: 20 });
+      const gSat = L.tileLayer(atob("aHR0cHM6Ly9tdDEuZ29vZ2xlLmNvbS92dC9seXJzPXkmeD17eH0meT17eX0mej17en0="), { maxZoom: 20 });
+
+      mapInstance = L.map('mainMap', {
+        center: new Array(36.2021, 37.1343),
+        zoom: 13,
+        layers: new Array(gSat)
+      });
+
+      const baseMaps = {
+        "🛰️ قمر صناعي (Satellite)": gSat,
+        "🗺️ خريطة (Map)": gMap
+      };
+      L.control.layers(baseMaps, null, { position: 'topleft' }).addTo(mapInstance);
     }
     if(mapInstance){
       mapInstance.invalidateSize();
       renderMainMap();
     }
   }, 200);
-}
+
 
 function renderMainMap() {
   if(!mapInstance) return;
