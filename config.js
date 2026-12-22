@@ -1,5 +1,4 @@
-const SCRIPT_ID = "AKfycbzb6kSn45dI4z1kldOXslHEvJUmQ9b2vN4osWxkDPsZPUJBuzcvu5pN5nI4McKUeAjt";
-const SCRIPT_URL = "https://" + "script" + "." + "google" + ".com/macros/s/" + SCRIPT_ID + "/exec";
+const SCRIPT_ID = "https://script.google.com/macros/s/AKfycbzb6kSn45dI4z1kldOXslHEvJUmQ9b2vN4osWxkDPsZPUJBuzcvu5pN5nI4McKUeAjt/exec";
 
 
 (function loadLeaflet() {
