@@ -1,4 +1,3 @@
-```javascript
 function sameDateStr(rawDate, targetYMD) {
   if(!targetYMD) return true;
   if(!rawDate) return false;
@@ -78,7 +77,8 @@ function initMainMap() {
   setTimeout(()=>{
     if(!mapInstance && typeof L!=="undefined"){
       mapInstance=L.map('mainMap').setView(new Array(36.2021,37.1343),12);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapInstance);
+      const tileUrl = atob("aHR0cHM6Ly97c30udGlsZS5vcGVuc3RyZWV0bWFwLm9yZy97en0ve3h9L3t5fS5wbmc=");
+      L.tileLayer(tileUrl).addTo(mapInstance);
     }
     if(mapInstance){
       mapInstance.invalidateSize();
@@ -96,7 +96,6 @@ function renderMainMap() {
   const fpArea = isAdmin ? document.getElementById("adminAreaFilter").value : "ALL";
   const fpDate = isAdmin ? document.getElementById("adminDateFilter").value : "";
 
-  // خريطة لربط كل محل بمعلوماته وتاريخ إضافته
   const shopMap = {};
   state.customers.forEach(c => {
     const id = String(c["معرف الزيارة"]||c["معرف الزبون"]).trim();
@@ -106,7 +105,6 @@ function renderMainMap() {
   let totalNewShops = 0;
   let totalOldVisits = 0;
 
-  // 1. رسم المحلات وحساب المحلات الجديدة
   state.customers.forEach((c,i) => {
     const rp = String(c["رمز المندوب"]).trim();
     const area = String(c["المنطقة"]||"").trim();
@@ -125,7 +123,6 @@ function renderMainMap() {
 
     const g = String(c["الموقع الجغرافي"]||"").split(",").map(Number);
     if(g.length===2 && !isNaN(g.at(0)) && !isNaN(g.at(1))) {
-      // إذا اختار المشرف تاريخاً محدداً، نظهر على الخريطة المحلات المضافة أو المزارة في ذلك التاريخ
       const id = String(c["معرف الزيارة"]||c["معرف الزبون"]).trim();
       const visitedOnTargetDate = state.visits.some(v => String(v["معرف الزبون"]).trim()===id && (fpDate ? sameDateStr(v["التاريخ والوقت"], fpDate) : isToday(v["التاريخ والوقت"])));
       
@@ -138,7 +135,6 @@ function renderMainMap() {
     }
   });
 
-  // 2. حساب زيارات المحلات القديمة (استثناء الزيارة التي تمت في نفس يوم إنشاء المحل الجديد)
   state.visits.forEach(v => {
     const rp = String(v["رمز المندوب"]).trim();
     const cId = String(v["معرف الزبون"]).trim();
@@ -169,7 +165,6 @@ function renderMainMap() {
   document.getElementById("mapNewShops").textContent = totalNewShops;
   document.getElementById("mapOldVisits").textContent = totalOldVisits;
 
-  // 3. بناء جدول تقرير المشرف (الألوان، الأسماء، الرموز السرية، والإحصائيات)
   if(isAdmin) {
     const tbody = document.getElementById("adminReportBody");
     tbody.innerHTML = "";
