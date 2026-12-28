@@ -1,12 +1,27 @@
 function renderShops() {
-  const area = state.selectedArea || state.area || document.getElementById("areaSelect")?.value || "";
-  const search = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
-  const container = document.getElementById("shopsListContainer");
+  // 1. قراءة المنطقة المختارة من state أو من حقل الإعدادات مهما كان اسمه
+  const rawArea = state.area || state.selectedArea || document.getElementById("setArea")?.value || document.getElementById("areaSelect")?.value || "";
+  const area = String(rawArea).trim();
+
+  // 2. قراءة نص البحث إن وجد
+  const searchEl = document.getElementById("shopSearch") || document.getElementById("searchShop");
+  const search = (searchEl?.value || "").trim().toLowerCase();
+
+  // 3. العثور على حاوية عرض المحلات في tab محلات المنطقة مهما كان معرفها في ui.js
+  const container = document.getElementById("shopsListContainer") || document.getElementById("shopsContainer") || document.getElementById("areaShopsContainer");
   if (!container) return;
 
+  const activePin = typeof normalizeDigits === "function" ? normalizeDigits(state.pin) : String(state.pin || "").trim();
+
+  if (!activePin) {
+    container.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">⚠️ يرجى إدخال الرمز السري من (الإعدادات) أولاً</div>`;
+    return;
+  }
+
   const myShops = state.customers.filter(c => {
-    const pinMatch = state.pin === "9999" || String(c["رمز المندوب"]).trim() === state.pin;
-    const areaMatch = !area || String(c["المنطقة"] || "").trim() === area;
+    const shopPin = typeof normalizeDigits === "function" ? normalizeDigits(c["رمز المندوب"]) : String(c["رمز المندوب"] || "").trim();
+    const pinMatch = activePin === "9999" || shopPin === activePin;
+    const areaMatch = !area || area === "ALL" || String(c["المنطقة"] || "").trim() === area;
     const searchMatch = !search ||
       String(c["اسم المحل"] || "").toLowerCase().includes(search) ||
       String(c["رقم الهاتف"] || "").includes(search);
@@ -14,14 +29,14 @@ function renderShops() {
   });
 
   if (!myShops.length) {
-    container.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">لا توجد محلات مطابقة في هذه المنطقة</div>`;
+    container.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">لا توجد محلات مسجلة في منطقة (${area || "غير محددة"})</div>`;
     return;
   }
 
   container.innerHTML = "";
   myShops.forEach(s => {
     const id = s["معرف الزيارة"] || s["معرف الزبون"];
-    const visitedToday = state.visits.some(v => String(v["معرف الزبون"]) === String(id) && isToday(v["التاريخ والوقت"]));
+    const visitedToday = state.visits.some(v => String(v["معرف الزبون"]).trim() === String(id).trim() && isToday(v["التاريخ والوقت"]));
     const phoneClean = String(s["رقم الهاتف"] || "").replace(/[^0-9]/g, "").replace(/^0/, "");
     const gps = String(s["الموقع الجغرافي"] || "").trim();
 
@@ -54,6 +69,7 @@ function renderShops() {
     container.appendChild(card);
   });
 }
+
 async function addNewShop() {
   const name = (document.getElementById("newShopName")?.value || "").trim();
   const phone = (document.getElementById("newShopPhone")?.value || "").trim();
