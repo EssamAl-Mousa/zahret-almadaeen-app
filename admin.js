@@ -5,6 +5,19 @@ function normalizeDigits(str) {
     .trim();
 }
 
+function getPinFromObj(obj) {
+  if (!obj) return "";
+  const exact = obj["رمز المندوب"] || obj["الرمز السري"] || obj["الرمز"] || obj["PIN"] || obj["pin"] || obj["الكود"];
+  if (exact !== undefined && exact !== "") return normalizeDigits(exact);
+  for (const key of Object.keys(obj)) {
+    const k = key.trim();
+    if (k.includes("رمز") || k.includes("كود") || k.toLowerCase().includes("pin")) {
+      if (obj[key] !== undefined && obj[key] !== "") return normalizeDigits(obj[key]);
+    }
+  }
+  return "";
+}
+
 function sameDateStr(rawDate, targetYMD) {
   if (!targetYMD) return true;
   if (!rawDate) return false;
@@ -100,20 +113,30 @@ function initMainMap() {
 
     const repSel = document.getElementById("adminRepFilter");
     const curRep = repSel.value;
-    repSel.innerHTML = `<option value="ALL">عرض جميع المندوبين</option>`;
+    repSel.innerHTML = "";
+    const allOpt = document.createElement("option");
+    allOpt.value = "ALL";
+    allOpt.textContent = "عرض جميع المندوبين";
+    repSel.appendChild(allOpt);
+
     state.reps.forEach(r => {
-      let o = document.createElement("option");
-      o.value = normalizeDigits(r["رمز المندوب"] || r["الرمز السري"]);
-      o.textContent = r["اسم المندوب"];
+      const o = document.createElement("option");
+      o.value = getPinFromObj(r);
+      o.textContent = r["اسم المندوب"] || r["الاسم"] || "مندوب";
       repSel.appendChild(o);
     });
     if (curRep) repSel.value = curRep;
 
     const areaSel = document.getElementById("adminAreaFilter");
     const curArea = areaSel.value;
-    areaSel.innerHTML = `<option value="ALL">جميع المناطق</option>`;
+    areaSel.innerHTML = "";
+    const allAreaOpt = document.createElement("option");
+    allAreaOpt.value = "ALL";
+    allAreaOpt.textContent = "جميع المناطق";
+    areaSel.appendChild(allAreaOpt);
+
     AREAS.forEach(a => {
-      let o = document.createElement("option");
+      const o = document.createElement("option");
       o.value = a;
       o.textContent = a;
       areaSel.appendChild(o);
@@ -169,7 +192,7 @@ function renderMainMap() {
   let totalOldVisits = 0;
 
   state.customers.forEach((c, i) => {
-    const rp = normalizeDigits(c["رمز المندوب"]);
+    const rp = getPinFromObj(c);
     const area = String(c["المنطقة"] || "").trim();
     const createdDate = c["التاريخ والوقت"] || c["تاريخ الإضافة"];
 
@@ -192,14 +215,25 @@ function renderMainMap() {
       if (fpDate && !matchesDate && !visitedOnTargetDate) return;
 
       const pinColor = isAdmin ? getRepColor(rp, i) : (visitedOnTargetDate ? "#10B981" : "#E5B842");
+      const popupBox = document.createElement("div");
+      const titleB = document.createElement("strong");
+      titleB.textContent = c["اسم المحل"] || "";
+      popupBox.appendChild(titleB);
+      popupBox.appendChild(document.createElement("br"));
+      popupBox.appendChild(document.createTextNode("المندوب: " + (c["اسم المندوب"] || "")));
+      popupBox.appendChild(document.createElement("br"));
+      popupBox.appendChild(document.createTextNode("المنطقة: " + area));
+      popupBox.appendChild(document.createElement("br"));
+      popupBox.appendChild(document.createTextNode("الحالة: " + (visitedOnTargetDate ? "✔ تمت الزيارة" : "⏳ بانتظار الزيارة")));
+
       L.circleMarker([g[0], g[1]], { radius: 9, fillColor: pinColor, color: "#FFFFFF", weight: 2, fillOpacity: 0.95 })
-        .bindPopup(`<b>${c["اسم المحل"]}</b><br>المندوب: ${c["اسم المندوب"]}<br>المنطقة: ${area}<br>الحالة: ${visitedOnTargetDate ? "✔ تمت الزيارة" : "⏳ بانتظار الزيارة"}`)
+        .bindPopup(popupBox)
         .addTo(mapInstance);
     }
   });
 
   state.visits.forEach(v => {
-    const rp = normalizeDigits(v["رمز المندوب"]);
+    const rp = getPinFromObj(v);
     const cId = String(v["معرف الزبون"]).trim();
     const shop = shopMap[cId];
     const area = shop ? String(shop["المنطقة"] || "").trim() : "";
@@ -227,25 +261,24 @@ function renderMainMap() {
 
   document.getElementById("mapNewShops").textContent = totalNewShops;
   document.getElementById("mapOldVisits").textContent = totalOldVisits;
-
   if (isAdmin) {
     const tbody = document.getElementById("adminReportBody");
     tbody.innerHTML = "";
     state.reps.forEach((r, idx) => {
-      const rPin = normalizeDigits(r["رمز المندوب"] || r["الرمز السري"]);
+      const rPin = getPinFromObj(r);
       if (fpRep !== "ALL" && rPin !== fpRep) return;
-      const rName = r["اسم المندوب"];
+      const rName = r["اسم المندوب"] || r["الاسم"] || "مندوب";
       const color = getRepColor(rPin, idx);
 
-      const repNewShops = state.customers.filter(c => {
-        const matchPin = normalizeDigits(c["رمز المندوب"]) === rPin;
+      const repNewShops = rPin ? state.customers.filter(c => {
+        const matchPin = getPinFromObj(c) === rPin;
         const matchArea = fpArea === "ALL" || String(c["المنطقة"] || "").trim() === fpArea;
         const matchDate = sameDateStr(c["التاريخ والوقت"] || c["تاريخ الإضافة"], fpDate);
         return matchPin && matchArea && matchDate;
-      }).length;
+      }).length : 0;
 
-      const repOldVisits = state.visits.filter(v => {
-        if (normalizeDigits(v["رمز المندوب"]) !== rPin) return false;
+      const repOldVisits = rPin ? state.visits.filter(v => {
+        if (getPinFromObj(v) !== rPin) return false;
         const cId = String(v["معرف الزبون"]).trim();
         const shop = shopMap[cId];
         const area = shop ? String(shop["المنطقة"] || "").trim() : "";
@@ -255,26 +288,37 @@ function renderMainMap() {
         const shopCreatedDate = shop ? (shop["التاريخ والوقت"] || shop["تاريخ الإضافة"]) : null;
         const isSameDayAsCreation = shopCreatedDate && v["التاريخ والوقت"] && (new Date(shopCreatedDate).toDateString() === new Date(v["التاريخ والوقت"]).toDateString());
         return !isSameDayAsCreation;
-      }).length;
+      }).length : 0;
 
       const tr = document.createElement("tr");
       tr.style.borderBottom = "1px solid var(--border)";
 
-      const cells = [
-        { style: "padding:8px 4px;", html: `<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${color};border:2px solid #fff;"></span>` },
-        { style: "padding:8px 4px;font-weight:700;", text: rName },
-        { style: "padding:8px 4px;color:var(--accent-gold);font-weight:700;", text: rPin },
-        { style: "padding:8px 4px;text-align:center;font-weight:800;", text: repNewShops },
-        { style: "padding:8px 4px;text-align:center;font-weight:800;", text: repOldVisits }
-      ];
+      const tdColor = document.createElement("td");
+      tdColor.style.cssText = "padding:8px 4px;";
+      const dot = document.createElement("span");
+      dot.style.cssText = "display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid #fff;background:" + color + ";";
+      tdColor.appendChild(dot);
+      tr.appendChild(tdColor);
 
-      cells.forEach(cellData => {
-        const td = document.createElement("td");
-        td.style.cssText = cellData.style;
-        if (cellData.html) td.innerHTML = cellData.html;
-        else td.textContent = cellData.text;
-        tr.appendChild(td);
-      });
+      const tdName = document.createElement("td");
+      tdName.style.cssText = "padding:8px 4px;font-weight:700;";
+      tdName.textContent = rName;
+      tr.appendChild(tdName);
+
+      const tdPin = document.createElement("td");
+      tdPin.style.cssText = "padding:8px 4px;color:var(--accent-gold);font-weight:700;";
+      tdPin.textContent = rPin || "-";
+      tr.appendChild(tdPin);
+
+      const tdNew = document.createElement("td");
+      tdNew.style.cssText = "padding:8px 4px;text-align:center;font-weight:800;";
+      tdNew.textContent = repNewShops;
+      tr.appendChild(tdNew);
+
+      const tdOld = document.createElement("td");
+      tdOld.style.cssText = "padding:8px 4px;text-align:center;font-weight:800;";
+      tdOld.textContent = repOldVisits;
+      tr.appendChild(tdOld);
 
       tbody.appendChild(tr);
     });
@@ -284,7 +328,7 @@ function renderMainMap() {
 (function start() {
   const dc = document.getElementById("dayButtons");
   DAYS.forEach(d => {
-    let b = document.createElement("button");
+    const b = document.createElement("button");
     b.type = "button";
     b.className = "toggle-btn" + (d === state.day ? " selected" : "");
     b.textContent = d;
