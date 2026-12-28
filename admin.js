@@ -48,7 +48,6 @@ async function fetchAllData() {
       state.customers=json.customers||new Array();
       state.visits=json.visits||new Array();
       
-      // حفظ نسخة احتياطية في ذاكرة الهاتف للعمل بدون إنترنت
       if (typeof OfflineManager !== "undefined") {
         await OfflineManager.saveCache("appData", {
           reps: state.reps,
@@ -63,7 +62,6 @@ async function fetchAllData() {
       renderVisits();
     }
   } catch(e) {
-    // عند انقطاع الإنترنت: استرجاع آخر نسخة محفوظة في الهاتف
     let loadedFromCache = false;
     if (typeof OfflineManager !== "undefined") {
       const cached = await OfflineManager.getCache("appData");
@@ -84,7 +82,6 @@ async function fetchAllData() {
   }
   document.getElementById("loader").style.display="none";
 }
-
 function initMainMap() {
   state.pin = normalizeDigits(state.pin);
   const notice = document.getElementById("mapNotice");
@@ -151,7 +148,6 @@ function initMainMap() {
     }, 150);
   });
 }
-
 function renderMainMap() {
   if(!mapInstance) return;
   mapInstance.eachLayer(l=>{ if(l instanceof L.CircleMarker) mapInstance.removeLayer(l); });
@@ -262,27 +258,38 @@ function renderMainMap() {
 
       const tr = document.createElement("tr");
       tr.style.borderBottom = "1px solid var(--border)";
-      tr.innerHTML = `
-        <td style="padding:8px 4px;"><span style="display:inline-block; width:16px; height:16px; border-radius:50%; background:${color}; border:2px solid #fff;"></span></td>
-${rName}
-${rPin}
-${repNewShops}
-${repOldVisits}
-`;
-tbody.appendChild(tr);
-});
+
+      const cells = [
+        { style: "padding:8px 4px;", html: `<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${color};border:2px solid #fff;"></span>` },
+        { style: "padding:8px 4px;font-weight:700;", text: rName },
+        { style: "padding:8px 4px;color:var(--accent-gold);font-weight:700;", text: rPin },
+        { style: "padding:8px 4px;text-align:center;font-weight:800;", text: repNewShops },
+        { style: "padding:8px 4px;text-align:center;font-weight:800;", text: repOldVisits }
+      ];
+
+      cells.forEach(cellData => {
+        const td = document.createElement("td");
+        td.style.cssText = cellData.style;
+        if (cellData.html) td.innerHTML = cellData.html;
+        else td.textContent = cellData.text;
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
 }
-}
+
 (function start() {
-const dc = document.getElementById("dayButtons");
-DAYS.forEach(d => {
-let b = document.createElement("button"); b.type="button"; b.className="toggle-btn"+(d===state.day?" selected":""); b.textContent=d;
-b.onclick = () => { document.querySelectorAll("#dayButtons .toggle-btn").forEach(x=>x.classList.remove("selected")); b.classList.add("selected"); state.day=d; };
-dc.appendChild(b);
-});
-document.getElementById("setPin").value = state.pin;
-document.getElementById("setArea").value = state.area;
-document.addEventListener("click", e => { if(!e.target.closest(".dropdown-wrap")) document.getElementById("areaDropdown").style.display="none"; });
-if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ state.currentGps=${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}; document.getElementById("newShopGps").value=state.currentGps; }, null, {enableHighAccuracy:true});
-fetchAllData();
+  const dc = document.getElementById("dayButtons");
+  DAYS.forEach(d => {
+    let b = document.createElement("button"); b.type="button"; b.className="toggle-btn"+(d===state.day?" selected":""); b.textContent=d;
+    b.onclick = () => { document.querySelectorAll("#dayButtons .toggle-btn").forEach(x=>x.classList.remove("selected")); b.classList.add("selected"); state.day=d; };
+    dc.appendChild(b);
+  });
+  document.getElementById("setPin").value = state.pin;
+  document.getElementById("setArea").value = state.area;
+  document.addEventListener("click", e => { if(!e.target.closest(".dropdown-wrap")) document.getElementById("areaDropdown").style.display="none"; });
+  if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ state.currentGps=`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`; document.getElementById("newShopGps").value=state.currentGps; }, null, {enableHighAccuracy:true});
+  fetchAllData();
 })();
