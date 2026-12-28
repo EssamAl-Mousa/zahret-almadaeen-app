@@ -47,14 +47,40 @@ async function fetchAllData() {
       state.reps=json.reps||new Array();
       state.customers=json.customers||new Array();
       state.visits=json.visits||new Array();
-      alert("تم جلب البيانات بنجاح! عدد المحلات الواصلة من قاعدة البيانات: " + state.customers.length);
+      
+      // حفظ نسخة احتياطية في ذاكرة الهاتف للعمل بدون إنترنت
+      if (typeof OfflineManager !== "undefined") {
+        await OfflineManager.saveCache("appData", {
+          reps: state.reps,
+          customers: state.customers,
+          visits: state.visits
+        });
+      }
+
       updateRepBanner();
       initMainMap();
       renderShops();
       renderVisits();
     }
   } catch(e) {
-    alert("خطأ في الاتصال بالرابط: " + e.message);
+    // عند انقطاع الإنترنت: استرجاع آخر نسخة محفوظة في الهاتف
+    let loadedFromCache = false;
+    if (typeof OfflineManager !== "undefined") {
+      const cached = await OfflineManager.getCache("appData");
+      if (cached) {
+        state.reps = cached.reps || [];
+        state.customers = cached.customers || [];
+        state.visits = cached.visits || [];
+        loadedFromCache = true;
+        updateRepBanner();
+        initMainMap();
+        renderShops();
+        renderVisits();
+      }
+    }
+    if (!loadedFromCache) {
+      alert("تعذر الاتصال بالسيرفر ولا توجد بيانات محفوظة مسبقاً: " + e.message);
+    }
   }
   document.getElementById("loader").style.display="none";
 }
@@ -125,6 +151,7 @@ function initMainMap() {
     }, 150);
   });
 }
+
 function renderMainMap() {
   if(!mapInstance) return;
   mapInstance.eachLayer(l=>{ if(l instanceof L.CircleMarker) mapInstance.removeLayer(l); });
@@ -237,37 +264,25 @@ function renderMainMap() {
       tr.style.borderBottom = "1px solid var(--border)";
       tr.innerHTML = `
         <td style="padding:8px 4px;"><span style="display:inline-block; width:16px; height:16px; border-radius:50%; background:${color}; border:2px solid #fff;"></span></td>
-        <td style="padding:8px 4px; font-weight:700;">${rName}</td>
-        <td style="padding:8px 4px; color:var(--accent-gold); font-weight:700;">${rPin}</td>
-        <td style="padding:8px 4px; text-align:center; font-weight:800;">${repNewShops}</td>
-        <td style="padding:8px 4px; text-align:center; font-weight:800;">${repOldVisits}</td>
-      `;
-      tbody.appendChild(tr);
-    });
-  }
+${rName}
+${rPin}
+${repNewShops}
+${repOldVisits}
+`;
+tbody.appendChild(tr);
+});
 }
-
+}
 (function start() {
-  const dc = document.getElementById("dayButtons");
-  DAYS.forEach(d => {
-    let b = document.createElement("button"); b.type="button"; b.className="toggle-btn"+(d===state.day?" selected":""); b.textContent=d;
-    b.onclick = () => { document.querySelectorAll("#dayButtons .toggle-btn").forEach(x=>x.classList.remove("selected")); b.classList.add("selected"); state.day=d; };
-    dc.appendChild(b);
-  });
-  document.getElementById("setPin").value = state.pin;
-  document.getElementById("setArea").value = state.area;
-  document.addEventListener("click", e => { if(!e.target.closest(".dropdown-wrap")) document.getElementById("areaDropdown").style.display="none"; });
-  if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ state.currentGps=`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`; document.getElementById("newShopGps").value=state.currentGps; }, null, {enableHighAccuracy:true});
-  fetchAllData();
+const dc = document.getElementById("dayButtons");
+DAYS.forEach(d => {
+let b = document.createElement("button"); b.type="button"; b.className="toggle-btn"+(d===state.day?" selected":""); b.textContent=d;
+b.onclick = () => { document.querySelectorAll("#dayButtons .toggle-btn").forEach(x=>x.classList.remove("selected")); b.classList.add("selected"); state.day=d; };
+dc.appendChild(b);
+});
+document.getElementById("setPin").value = state.pin;
+document.getElementById("setArea").value = state.area;
+document.addEventListener("click", e => { if(!e.target.closest(".dropdown-wrap")) document.getElementById("areaDropdown").style.display="none"; });
+if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ state.currentGps=${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}; document.getElementById("newShopGps").value=state.currentGps; }, null, {enableHighAccuracy:true});
+fetchAllData();
 })();
-try {
-    const response = await fetch(`${SCRIPT_URL}?action=getData`);
-    const data = await response.json();
-    await OfflineManager.saveCache("appData", data); // حفظ نسخة للمندوب
-    renderAppData(data);
-} catch (error) {
-    const cachedData = await OfflineManager.getCache("appData"); // استرجاع النسخة المحفوظة
-    if (cachedData) {
-        renderAppData(cachedData);
-    }
-}
