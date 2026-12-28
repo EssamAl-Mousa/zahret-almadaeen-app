@@ -1,5 +1,5 @@
 function renderShops() {
-  const area = state.selectedArea || document.getElementById("areaSelect")?.value || "";
+  const area = state.selectedArea || state.area || document.getElementById("areaSelect")?.value || "";
   const search = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
   const container = document.getElementById("shopsListContainer");
   if (!container) return;
@@ -51,12 +51,11 @@ function renderShops() {
     container.appendChild(card);
   });
 }
-
 async function addNewShop() {
   const name = (document.getElementById("newShopName")?.value || "").trim();
   const phone = (document.getElementById("newShopPhone")?.value || "").trim();
-  const area = (document.getElementById("newShopArea")?.value || state.selectedArea || "").trim();
-  const day = (document.getElementById("newShopDay")?.value || "").trim();
+  const area = (document.getElementById("newShopArea")?.value || state.selectedArea || state.area || "").trim();
+  const day = (document.getElementById("newShopDay")?.value || state.day || "").trim();
   const notes = (document.getElementById("newShopNotes")?.value || "").trim();
   const gps = state.currentGps || "";
 
@@ -65,7 +64,6 @@ async function addNewShop() {
   if (!area) return alert("يرجى اختيار المنطقة");
   if (!gps) return alert("يرجى الانتظار حتى يتم تحديد موقعك الجغرافي (GPS)");
 
-  // منع تكرار رقم الهاتف (يفحص المحلات المخزنة محلياً أيضاً)
   const cleanNewPhone = phone.replace(/[^0-9]/g, "").slice(-9);
   const exists = state.customers.find(c => {
     const existingClean = String(c["رقم الهاتف"] || "").replace(/[^0-9]/g, "").slice(-9);
@@ -118,7 +116,6 @@ async function addNewShop() {
     };
 
     if (res.mode === "offline") {
-      // إضافة المحل فوراً للذاكرة المحلية وتحديث الواجهة والخريطة
       state.customers.push(createdShopObj);
       await OfflineManager.saveCache("appData", {
         customers: state.customers,
@@ -127,20 +124,18 @@ async function addNewShop() {
       });
 
       renderShops();
-      if (typeof updateMapMarkers === "function") updateMapMarkers();
+      if (typeof renderMainMap === "function") renderMainMap();
       alert("✅ تم حفظ المحل الجديد محلياً (بدون إنترنت)! سيتم رفعه للإدارة تلقائياً، والآن يمكنك تسجيل زيارته الأولى.");
     } else {
       await fetchAllData();
       alert("✅ تم حفظ المحل الجديد بنجاح! والآن سجل زيارته الأولى.");
     }
 
-    // تفريغ حقول الإضافة
     if (document.getElementById("newShopName")) document.getElementById("newShopName").value = "";
     if (document.getElementById("newShopPhone")) document.getElementById("newShopPhone").value = "";
     if (document.getElementById("newShopNotes")) document.getElementById("newShopNotes").value = "";
     if (document.getElementById("newShopPhoto")) document.getElementById("newShopPhoto").value = "";
 
-    // الانتقال التلقائي لفتح نافذة تسجيل الزيارة الأولى للمحل الجديد
     openVisitModal(createdShopObj);
 
   } catch (err) {
