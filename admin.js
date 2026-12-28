@@ -408,10 +408,13 @@ function renderMainMap() {
         const rName = r["اسم المندوب"] || r["الاسم"] || "مندوب";
         const lastTime = r["وقت آخر تحديث"] ? new Date(r["وقت آخر تحديث"]).toLocaleString("ar-SY") : "غير محدد";
 
+        const badgeEl = document.createElement("div");
+        badgeEl.style.cssText = "background:" + color + ";color:#fff;border:3px solid #E5B842;border-radius:10px;padding:3px 7px;font-weight:bold;font-size:11px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.6);display:inline-block;";
+        badgeEl.textContent = "🚗 " + rName;
+
         const badgeIcon = L.divIcon({
           className: "rep-live-pin",
-          html: `<div style="background:${color};color:#fff;border:3px solid #E5B842;border-radius:10px;padding:3px 7px;font-weight:bold;font-size:11px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.6);">🚗 ${rName}</div>`,
-          iconSize:,
+          html: badgeEl.outerHTML,
           iconAnchor: [50, 14]
         });
 
@@ -460,6 +463,7 @@ function renderMainMap() {
 
   document.getElementById("mapNewShops").textContent = totalNewShops;
   document.getElementById("mapOldVisits").textContent = totalOldVisits;
+
   if (isAdmin) {
     const tbody = document.getElementById("adminReportBody");
     tbody.innerHTML = "";
@@ -552,7 +556,6 @@ function renderMainMap() {
     }, null, { enableHighAccuracy: true });
   }
 
-  // تحديث موقع المندوب وفحص الرسائل الجديدة تلقائياً كل دقيقتين
   setInterval(() => {
     sendLiveLocation();
     fetchAllData(true);
