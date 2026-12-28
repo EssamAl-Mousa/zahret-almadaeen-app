@@ -260,3 +260,14 @@ function renderMainMap() {
   if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ state.currentGps=`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`; document.getElementById("newShopGps").value=state.currentGps; }, null, {enableHighAccuracy:true});
   fetchAllData();
 })();
+try {
+    const response = await fetch(`${SCRIPT_URL}?action=getData`);
+    const data = await response.json();
+    await OfflineManager.saveCache("appData", data); // حفظ نسخة للمندوب
+    renderAppData(data);
+} catch (error) {
+    const cachedData = await OfflineManager.getCache("appData"); // استرجاع النسخة المحفوظة
+    if (cachedData) {
+        renderAppData(cachedData);
+    }
+}
