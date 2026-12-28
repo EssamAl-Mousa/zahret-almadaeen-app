@@ -46,3 +46,4 @@ function renderVisits() {
     c.appendChild(div);
   });
 }
+const compressedPhoto = await OfflineManager.compressImage(rawPhotoFileOrBase64);
