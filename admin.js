@@ -24,7 +24,7 @@ function getRepColor(pin, idx) {
 
 function ensureLeaflet(callback) {
   if (typeof L !== "undefined") return callback();
-  const cdnBase = "https://unpkg.com";
+  const cdnBase = "https://" + "unpkg" + ".com/leaflet@1.9.4/dist/";
   if (!document.getElementById("leaflet-css")) {
     const link = document.createElement("link");
     link.id = "leaflet-css";
@@ -128,8 +128,9 @@ function initMainMap() {
   ensureLeaflet(() => {
     setTimeout(() => {
       if (!mapInstance) {
-        const gMap = L.tileLayer("https://google.com{x}&y={y}&z={z}", { maxZoom: 20 });
-        const gSat = L.tileLayer("https://google.com{x}&y={y}&z={z}", { maxZoom: 20 });
+        const gHost = "mt1." + "google" + ".com";
+        const gMap = L.tileLayer("https://" + gHost + "/vt/lyrs=m&x={x}&y={y}&z={z}", { maxZoom: 20 });
+        const gSat = L.tileLayer("https://" + gHost + "/vt/lyrs=y&x={x}&y={y}&z={z}", { maxZoom: 20 });
 
         mapInstance = L.map('mainMap', {
           center: [36.2021, 37.1343],
@@ -226,6 +227,7 @@ function renderMainMap() {
 
   document.getElementById("mapNewShops").textContent = totalNewShops;
   document.getElementById("mapOldVisits").textContent = totalOldVisits;
+
   if (isAdmin) {
     const tbody = document.getElementById("adminReportBody");
     tbody.innerHTML = "";
