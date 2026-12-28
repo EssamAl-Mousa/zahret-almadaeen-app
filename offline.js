@@ -1,6 +1,6 @@
 /**
  * نظام العمل بدون إنترنت والمزامنة التلقائية - شركة زهرة المدائن
- * يدعم: ضغط الصور + تخزين IndexedDB (سعة كبيرة) + طابور المزامنة التلقائي
+ * يدعم: ضغط الصور + تخزين IndexedDB (سعة كبيرة) + طابور المزامنة التلقائي + تخزين بيانات الخريطة والمحلات
  */
 
 const OfflineManager = (() => {
@@ -28,7 +28,7 @@ const OfflineManager = (() => {
         });
     }
 
-    // 2. الحل العملي للصور: ضغط الصورة لتصبح بحجم 100-150KB تقريباً قبل الحفظ أو الإرسال
+    // 2. ضغط الصورة لتصبح بحجم 100-150KB تقريباً قبل الحفظ أو الإرسال
     function compressImage(fileOrBase64, maxWidth = 800, quality = 0.65) {
         return new Promise((resolve) => {
             if (!fileOrBase64) return resolve("");
@@ -66,7 +66,7 @@ const OfflineManager = (() => {
         });
     }
 
-    // 3. حفظ نسخة احتياطية من بيانات السيرفر (للاستخدام الصباحي دون إنترنت)
+    // 3. حفظ نسخة احتياطية من بيانات السيرفر (للاستخدام دون إنترنت)
     async function saveCache(key, data) {
         try {
             const db = await openDB();
@@ -99,7 +99,7 @@ const OfflineManager = (() => {
             const tx = db.transaction(STORE_QUEUE, "readwrite");
             const store = tx.objectStore(STORE_QUEUE);
             const item = {
-                actionType, // مثال: 'addVisit' أو 'addShop'
+                actionType,
                 payload,
                 createdAt: new Date().toISOString()
             };
@@ -128,13 +128,12 @@ const OfflineManager = (() => {
     }
 
     // 7. دالة الإرسال الذكية (ترسل فوراً إن وجد إنترنت، أو تحفظ في الطابور تلقائياً)
-    async function smartSubmit(actionType, payload) {
-        // محاولة الإرسال المباشر إذا كان الإنترنت متصلاً
+    async function smartSubmit(payload) {
         if (navigator.onLine) {
             try {
                 const response = await fetch(SCRIPT_URL, {
                     method: "POST",
-                    body: JSON.stringify({ action: actionType, ...payload })
+                    body: JSON.stringify(payload)
                 });
                 const result = await response.json();
                 if (result && (result.status === "success" || result.result === "success")) {
@@ -145,8 +144,7 @@ const OfflineManager = (() => {
             }
         }
 
-        // في حال عدم وجود إنترنت أو ضعف الشبكة: الحفظ في طابور الانتظار
-        await enqueue(actionType, payload);
+        await enqueue(payload.type || "offlineAction", payload);
         return { mode: "offline", success: true };
     }
 
@@ -170,12 +168,11 @@ const OfflineManager = (() => {
             try {
                 const response = await fetch(SCRIPT_URL, {
                     method: "POST",
-                    body: JSON.stringify({ action: item.actionType, ...item.payload })
+                    body: JSON.stringify(item.payload)
                 });
                 const res = await response.json();
 
                 if (res && (res.status === "success" || res.result === "success")) {
-                    // حذف العملية من الطابور بعد نجاح وصولها لـ Google Sheets
                     await new Promise((resolve) => {
                         const delTx = db.transaction(STORE_QUEUE, "readwrite");
                         delTx.objectStore(STORE_QUEUE).delete(item.localId);
@@ -184,16 +181,15 @@ const OfflineManager = (() => {
                 }
             } catch (err) {
                 console.warn("توقفت المزامنة مؤقتاً بسبب انقطاع الشبكة:", err);
-                break; // إيقاف الحلقة وانتظار استقرار الشبكة
+                break;
             }
         }
 
         isSyncing = false;
         await updateBadgeUI(false);
 
-        // تحديث البيانات على الشاشة بعد المزامنة
-        if (typeof loadAllData === "function") {
-            loadAllData();
+        if (typeof fetchAllData === "function") {
+            fetchAllData();
         }
     }
 
@@ -232,7 +228,7 @@ const OfflineManager = (() => {
             bar.style.background = "#B45309";
             bar.textContent = count > 0
                 ? `وضع عدم الاتصال: لديك (${count}) عملية محفوظة ستُرسل تلقائياً عند توفر الإنترنت`
-                : `وضع عدم الاتصال: يمكنك تسجيل الزيارات وسيتم حفظها محلياً`;
+                : `وضع عدم الاتصال: يمكنك إضافة المحلات وتسجيل الزيارات وسيتم حفظها محلياً`;
         } else if (count > 0) {
             bar.style.display = "block";
             bar.style.background = "#15803D";
@@ -242,7 +238,6 @@ const OfflineManager = (() => {
         }
     }
 
-    // الاستماع لتغير حالة الإنترنت في الهاتف تلقائياً
     window.addEventListener("online", () => {
         updateBadgeUI();
         syncAll();
@@ -251,12 +246,10 @@ const OfflineManager = (() => {
         updateBadgeUI();
     });
 
-    // فحص دوري كل 30 ثانية للمزامنة التلقائية
     setInterval(() => {
         if (navigator.onLine) syncAll();
     }, 30000);
 
-    // تشغيل الفحص عند فتح الصفحة
     document.addEventListener("DOMContentLoaded", () => {
         updateBadgeUI();
         if (navigator.onLine) syncAll();
