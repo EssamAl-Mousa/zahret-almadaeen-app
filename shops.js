@@ -25,6 +25,9 @@ function renderShops() {
     const phoneClean = String(s["رقم الهاتف"] || "").replace(/[^0-9]/g, "").replace(/^0/, "");
     const gps = String(s["الموقع الجغرافي"] || "").trim();
 
+    const waUrl = "https://" + "wa.me/963" + phoneClean;
+    const mapUrl = "https://www." + "https://google.com" + encodeURIComponent(gps);
+
     const card = document.createElement("div");
     card.className = "card";
     card.style.borderRight = visitedToday ? "4px solid #22C55E" : "4px solid #E5B842";
@@ -44,8 +47,8 @@ function renderShops() {
         <button class="btn-primary" style="flex:1;padding:8px;font-size:0.85rem;" onclick='openVisitModal(${JSON.stringify(s).replace(/'/g, "&apos;")})'>
           📋 تسجيل زيارة
         </button>
-        ${phoneClean ? `<a href="https://wa.me{phoneClean}" target="_blank" class="btn-secondary" style="padding:8px 12px;text-decoration:none;font-size:0.85rem;border-radius:8px;background:#15803D;color:#fff;">💬 واتساب</a>` : ""}
-        ${gps ? `<a href="https://google.com{encodeURIComponent(gps)}" target="_blank" class="btn-secondary" style="padding:8px 12px;text-decoration:none;font-size:0.85rem;border-radius:8px;background:#0B63B2;color:#fff;">🗺️ المسار</a>` : ""}
+        ${phoneClean ? `<a href="${waUrl}" target="_blank" class="btn-secondary" style="padding:8px 12px;text-decoration:none;font-size:0.85rem;border-radius:8px;background:#15803D;color:#fff;">💬 واتساب</a>` : ""}
+        ${gps ? `<a href="${mapUrl}" target="_blank" class="btn-secondary" style="padding:8px 12px;text-decoration:none;font-size:0.85rem;border-radius:8px;background:#0B63B2;color:#fff;">🗺️ المسار</a>` : ""}
       </div>
     `;
     container.appendChild(card);
