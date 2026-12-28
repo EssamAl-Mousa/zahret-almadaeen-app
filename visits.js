@@ -45,5 +45,13 @@ function renderVisits() {
     div.innerHTML = `<div style="display:flex;justify-content:space-between;"><strong>${s?s["اسم المحل"]:"محل"}</strong><span style="color:var(--accent-mint);font-size:0.8rem;">${v["تصنيف الزبون"]}</span></div><div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">${v["تصنيف الزبون"]==="زبون متعامل"?v["نوع العملية"]+" ("+(v["المبلغ"]||0)+")":v["سبب عدم التعامل"]}</div>`;
     c.appendChild(div);
   });
+  const res = await OfflineManager.smartSubmit("addVisit", visitData);
+if (res.mode === "offline") {
+    alert("تم حفظ الزيارة محلياً بنجاح! سيتم إرسالها للإدارة فور عودة الإنترنت.");
+    // تحديث العداد المحلي فوراً على الشاشة
+} else {
+    alert("تم تسجيل الزيارة وإرسالها بنجاح.");
+}
+
 }
 const compressedPhoto = await OfflineManager.compressImage(rawPhotoFileOrBase64);
