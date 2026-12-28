@@ -1,38 +1,152 @@
 function renderShops() {
-  const c = document.getElementById("shopsContainer"), q = document.getElementById("searchShop").value.trim().toLowerCase();
-  const list = state.customers.filter(x => (state.pin==="9999"||String(x["رمز المندوب"]).trim()===state.pin) && (!state.area||String(x["المنطقة"]).trim()===state.area) && (!q||String(x["اسم المحل"]).toLowerCase().includes(q)));
-  document.getElementById("headerTitle").textContent = `محلات المنطقة (${list.length})`;
-  c.innerHTML = list.length ? "" : `<div class="card" style="text-align:center;color:var(--text-muted);">لا توجد محلات في هذه المنطقة</div>`;
-  list.forEach(s => {
-    const id = s["معرف الزيارة"]||s["معرف الزبون"];
-    const done = state.visits.some(v => String(v["معرف الزبون"])===String(id) && isToday(v["التاريخ والوقت"]));
-    const ph = String(s["رقم الهاتف"]||"").replace(/\s+/g,"").slice(-9);
-    const gps = String(s["الموقع الجغرافي"]||"").replace(/\s+/g,"");
-    const div = document.createElement("div"); div.className="shop-card"+(done?" visited":"");
-    const waHtml = ph ? `<a class="act-link" href="https://wa.me{ph}" target="_blank">💬 واتساب</a>` : `<span class="act-link" style="opacity:0.4;">واتساب</span>`;
-    const mapHtml = gps ? `<a class="act-link" href="https://google.com{encodeURIComponent(gps)}" target="_blank">🧭 المسار</a>` : `<span class="act-link" style="opacity:0.4;">المسار</span>`;
-    div.innerHTML = `<div class="shop-header"><h4 class="shop-title">${s["اسم المحل"]}</h4><span class="status-pill ${done?'pill-done':'pill-pending'}">${done?'✔ تمت الزيارة':'⏳ بانتظار الزيارة'}</span></div><div class="shop-meta">📍 ${s["المنطقة"]||""} | 📞 ${s["رقم الهاتف"]||"بدون رقم"}</div><div class="shop-actions"><button class="act-visit" type="button">📝 تسجيل زيارة</button>${waHtml}${mapHtml}</div>`;
-    div.querySelector(".act-visit").onclick = () => openVisitModal(s);
-    c.appendChild(div);
+  const area = state.selectedArea || document.getElementById("areaSelect")?.value || "";
+  const search = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
+  const container = document.getElementById("shopsListContainer");
+  if (!container) return;
+
+  const myShops = state.customers.filter(c => {
+    const pinMatch = state.pin === "9999" || String(c["رمز المندوب"]).trim() === state.pin;
+    const areaMatch = !area || String(c["المنطقة"] || "").trim() === area;
+    const searchMatch = !search ||
+      String(c["اسم المحل"] || "").toLowerCase().includes(search) ||
+      String(c["رقم الهاتف"] || "").includes(search);
+    return pinMatch && areaMatch && searchMatch;
+  });
+
+  if (!myShops.length) {
+    container.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">لا توجد محلات مطابقة في هذه المنطقة</div>`;
+    return;
+  }
+
+  container.innerHTML = "";
+  myShops.forEach(s => {
+    const id = s["معرف الزيارة"] || s["معرف الزبون"];
+    const visitedToday = state.visits.some(v => String(v["معرف الزبون"]) === String(id) && isToday(v["التاريخ والوقت"]));
+    const phoneClean = String(s["رقم الهاتف"] || "").replace(/[^0-9]/g, "").replace(/^0/, "");
+    const gps = String(s["الموقع الجغرافي"] || "").trim();
+
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.borderRight = visitedToday ? "4px solid #22C55E" : "4px solid #E5B842";
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:1.05rem;">${s["اسم المحل"] || "بدون اسم"}</strong>
+        <span style="font-size:0.75rem;padding:2px 8px;border-radius:12px;background:${visitedToday ? "rgba(34,197,94,0.15)" : "rgba(229,184,66,0.15)"};color:${visitedToday ? "#22C55E" : "#E5B842"};">
+          ${visitedToday ? "✅ تمت الزيارة اليوم" : "⏳ بانتظار الزيارة"}
+        </span>
+      </div>
+      <div style="font-size:0.85rem;color:var(--text-muted);margin:6px 0;">
+        📍 ${s["المنطقة"] || "-"} | 📅 ${s["يوم الزيارة"] || "-"} | 📞 ${s["رقم الهاتف"] || "-"}
+      </div>
+      ${s["ملاحظات"] ? `<div style="font-size:0.8rem;color:#CBD5E1;margin-bottom:8px;">📝 ${s["ملاحظات"]}</div>` : ""}
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <button class="btn-primary" style="flex:1;padding:8px;font-size:0.85rem;" onclick='openVisitModal(${JSON.stringify(s).replace(/'/g, "&apos;")})'>
+          📋 تسجيل زيارة
+        </button>
+        ${phoneClean ? `<a href="https://wa.me{phoneClean}" target="_blank" class="btn-secondary" style="padding:8px 12px;text-decoration:none;font-size:0.85rem;border-radius:8px;background:#15803D;color:#fff;">💬 واتساب</a>` : ""}
+        ${gps ? `<a href="https://google.com{encodeURIComponent(gps)}" target="_blank" class="btn-secondary" style="padding:8px 12px;text-decoration:none;font-size:0.85rem;border-radius:8px;background:#0B63B2;color:#fff;">🗺️ المسار</a>` : ""}
+      </div>
+    `;
+    container.appendChild(card);
   });
 }
 
-async function submitNewCustomer() {
-  const name=document.getElementById("newShopName").value.trim(), phone=document.getElementById("newShopPhone").value.trim(), file=document.getElementById("newShopPhoto").files.item(0);
-  if(!state.pin||!state.area) return alert("اضبط الرمز والمنطقة من الإعدادات");
-  if(!name||!file) return alert("أدخل اسم المحل والتقط صورة الواجهة");
-  if(phone && state.customers.some(c=>String(c["رقم الهاتف"]).trim()===phone)) return alert("رقم الهاتف مسجل مسبقاً!");
-  const rep=state.reps.find(r=>String(r["الرمز السري"]||r["رمز المندوب"]).trim()===state.pin);
-  document.getElementById("loader").style.display="flex";
-  const b64 = await toB64(file);
+async function addNewShop() {
+  const name = (document.getElementById("newShopName")?.value || "").trim();
+  const phone = (document.getElementById("newShopPhone")?.value || "").trim();
+  const area = (document.getElementById("newShopArea")?.value || state.selectedArea || "").trim();
+  const day = (document.getElementById("newShopDay")?.value || "").trim();
+  const notes = (document.getElementById("newShopNotes")?.value || "").trim();
+  const gps = state.currentGps || "";
+
+  if (!name) return alert("يرجى إدخال اسم المحل");
+  if (!phone) return alert("يرجى إدخال رقم هاتف المحل");
+  if (!area) return alert("يرجى اختيار المنطقة");
+  if (!gps) return alert("يرجى الانتظار حتى يتم تحديد موقعك الجغرافي (GPS)");
+
+  // منع تكرار رقم الهاتف (يفحص المحلات المخزنة محلياً أيضاً)
+  const cleanNewPhone = phone.replace(/[^0-9]/g, "").slice(-9);
+  const exists = state.customers.find(c => {
+    const existingClean = String(c["رقم الهاتف"] || "").replace(/[^0-9]/g, "").slice(-9);
+    return existingClean && cleanNewPhone && existingClean === cleanNewPhone;
+  });
+  if (exists) {
+    return alert(`⚠️ رقم الهاتف مسجل مسبقاً باسم محل: (${exists["اسم المحل"]}) في منطقة (${exists["المنطقة"]})`);
+  }
+
+  const rep = state.reps.find(r => String(r["الرمز السري"] || r["رمز المندوب"]).trim() === state.pin);
+  const repName = rep ? rep["اسم المندوب"] : "مندوب " + state.pin;
+  const tempShopId = "CUST-" + Date.now();
+  const nowStr = new Date().toLocaleString("sv-SE");
+
+  document.getElementById("loader").style.display = "flex";
+
   try {
-    const res = await fetch(SCRIPT_URL, {method:"POST", body:JSON.stringify({type:"newCustomer", repPin:state.pin, repName:rep?rep["اسم المندوب"]:"مندوب "+state.pin, shopName:name, phone:phone, area:state.area, visitDay:state.day, gps:state.currentGps||"", notes:document.getElementById("newShopNotes").value, photoBase64:b64})});
-    const j = await res.json();
-    if(j.status==="success") {
-      document.getElementById("newShopName").value=""; document.getElementById("newShopPhone").value=""; document.getElementById("newShopPhoto").value="";
+    const rawFile = document.getElementById("newShopPhoto")?.files?.item(0);
+    const b64 = rawFile ? await OfflineManager.compressImage(rawFile) : "";
+
+    const shopPayload = {
+      type: "newCustomer",
+      customerId: tempShopId,
+      repName: repName,
+      shopName: name,
+      phone: phone,
+      photoBase64: b64,
+      gps: gps,
+      dateTime: nowStr,
+      notes: notes,
+      repPin: state.pin,
+      area: area,
+      visitDay: day
+    };
+
+    const res = await OfflineManager.smartSubmit(shopPayload);
+
+    const createdShopObj = {
+      "معرف الزيارة": (res.data && res.data.id) ? res.data.id : tempShopId,
+      "معرف الزبون": (res.data && res.data.id) ? res.data.id : tempShopId,
+      "اسم المندوب": repName,
+      "اسم المحل": name,
+      "رقم الهاتف": phone,
+      "الموقع الجغرافي": gps,
+      "التاريخ والوقت": nowStr,
+      "ملاحظات": notes,
+      "رمز المندوب": state.pin,
+      "المنطقة": area,
+      "يوم الزيارة": day
+    };
+
+    if (res.mode === "offline") {
+      // إضافة المحل فوراً للذاكرة المحلية وتحديث الواجهة والخريطة
+      state.customers.push(createdShopObj);
+      await OfflineManager.saveCache("appData", {
+        customers: state.customers,
+        visits: state.visits,
+        reps: state.reps
+      });
+
+      renderShops();
+      if (typeof updateMapMarkers === "function") updateMapMarkers();
+      alert("✅ تم حفظ المحل الجديد محلياً (بدون إنترنت)! سيتم رفعه للإدارة تلقائياً، والآن يمكنك تسجيل زيارته الأولى.");
+    } else {
       await fetchAllData();
-      openVisitModal({"معرف الزيارة":j.customerId,"اسم المحل":name,"الموقع الجغرافي":state.currentGps||""});
+      alert("✅ تم حفظ المحل الجديد بنجاح! والآن سجل زيارته الأولى.");
     }
-  } catch(e) { alert("خطأ في الحفظ"); }
-  document.getElementById("loader").style.display="none";
+
+    // تفريغ حقول الإضافة
+    if (document.getElementById("newShopName")) document.getElementById("newShopName").value = "";
+    if (document.getElementById("newShopPhone")) document.getElementById("newShopPhone").value = "";
+    if (document.getElementById("newShopNotes")) document.getElementById("newShopNotes").value = "";
+    if (document.getElementById("newShopPhoto")) document.getElementById("newShopPhoto").value = "";
+
+    // الانتقال التلقائي لفتح نافذة تسجيل الزيارة الأولى للمحل الجديد
+    openVisitModal(createdShopObj);
+
+  } catch (err) {
+    console.error(err);
+    alert("حدث خطأ أثناء حفظ المحل الجديد");
+  }
+
+  document.getElementById("loader").style.display = "none";
 }
