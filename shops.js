@@ -96,10 +96,10 @@ function renderShops() {
       actions.appendChild(waLink);
     }
 
-    if (gps) {
+        if (gps) {
+      const cleanGps = gps.replace(/\s+/g, "");
       const mapLink = document.createElement("a");
-      mapLink.href = "https://www." + "https://google.com" + encodeURIComponent(gps);
-      mapLink.target = "_blank";
+      mapLink.href = "geo:" + cleanGps + "?q=" + cleanGps;
       mapLink.className = "btn-secondary";
       mapLink.style.cssText = "padding:8px 12px;text-decoration:none;font-size:0.85rem;border-radius:8px;background:#0B63B2;color:#fff;";
       mapLink.textContent = "🗺️ المسار";
