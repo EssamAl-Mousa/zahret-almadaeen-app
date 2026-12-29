@@ -466,6 +466,51 @@ function renderMainMap() {
 
   if (isAdmin) {
     const tbody = document.getElementById("adminReportBody");
+      if (isAdmin) {
+    state.reps.forEach((r, idx) => {
+      const rPin = getPinFromObj(r);
+      if (!rPin) return;
+      if (fpRep !== "ALL" && rPin !== fpRep) return;
+
+      const rawLoc = String(
+        r["آخر موقع"] ||
+        r["اخر موقع"] ||
+        Object.values(r).find(v => typeof v === "string" && /^\d+\.\d+\s*,\s*\d+\.\d+$/.test(v.trim())) ||
+        ""
+      ).trim();
+
+      const coords = rawLoc.split(",").map(Number);
+      if (coords.length === 2 && !isNaN(coords[0]) && !isNaN(coords[1])) {
+        const color = getRepColor(rPin, idx);
+        const rName = r["اسم المندوب"] || r["الاسم"] || "مندوب";
+        const lastTime = r["وقت آخر تحديث"] ? new Date(r["وقت آخر تحديث"]).toLocaleString("ar-SY") : "غير محدد";
+
+        const badgeEl = document.createElement("div");
+        badgeEl.style.cssText = "background:" + color + ";color:#fff;border:3px solid #E5B842;border-radius:10px;padding:3px 7px;font-weight:bold;font-size:11px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.6);display:inline-block;";
+        badgeEl.textContent = "🚗 " + rName;
+
+        const badgeIcon = L.divIcon({
+          className: "rep-live-pin",
+          html: badgeEl.outerHTML,
+          iconAnchor: [50, 14]
+        });
+
+        const livePopup = document.createElement("div");
+        const bTitle = document.createElement("strong");
+        bTitle.textContent = "📍 موقع المندوب: " + rName;
+        livePopup.appendChild(bTitle);
+        livePopup.appendChild(document.createElement("br"));
+        livePopup.appendChild(document.createTextNode("الرمز: " + rPin));
+        livePopup.appendChild(document.createElement("br"));
+        livePopup.appendChild(document.createTextNode("آخر تحديث: " + lastTime));
+
+        L.marker([coords[0], coords[1]], { icon: badgeIcon })
+          .bindPopup(livePopup)
+          .addTo(mapInstance);
+      }
+    });
+  }
+
     tbody.innerHTML = "";
     state.reps.forEach((r, idx) => {
       const rPin = getPinFromObj(r);
