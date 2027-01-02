@@ -1,5 +1,13 @@
+function normalizeArabicArea(str) {
+  return String(str || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/^ال/, "");
+}
+
 function renderShops() {
-  const area = String(state.area || document.getElementById("setArea")?.value || "").trim();
+  const rawArea = String(state.area || document.getElementById("setArea")?.value || "").trim();
+  const cleanSelectedArea = normalizeArabicArea(rawArea);
   const search = (document.getElementById("searchShop")?.value || "").trim().toLowerCase();
   const container = document.getElementById("shopsContainer");
   if (!container) return;
@@ -16,48 +24,108 @@ function renderShops() {
     return;
   }
 
-  const myShops = state.customers.filter(c => {
-    const shopPin = typeof normalizeDigits === "function" ? normalizeDigits(c["رمز المندوب"]) : String(c["رمز المندوب"] || "").trim();
-    const pinMatch = activePin === "9999" || shopPin === activePin;
-    const areaMatch = !area || String(c["المنطقة"] || "").trim() === area;
+  // 1. جميع محلات هذا المندوب في كافة المناطق
+  const allRepShops = state.customers.filter(c => {
+    const shopPin = typeof getPinFromObj === "function"
+      ? getPinFromObj(c)
+      : (typeof normalizeDigits === "function" ? normalizeDigits(c["رمز المندوب"]) : String(c["رمز المندوب"] || "").trim());
+    return activePin === "9999" || shopPin === activePin;
+  });
+
+  // 2. فلترة حسب المنطقة المختارة (بمطابقة مرنة تتجاهل المسافات و"ال" التعريف) وحسب البحث
+  let myShops = allRepShops.filter(c => {
+    const shopArea = normalizeArabicArea(c["المنطقة"]);
+    const areaMatch = !cleanSelectedArea || shopArea === cleanSelectedArea || shopArea.includes(cleanSelectedArea) || cleanSelectedArea.includes(shopArea);
     const searchMatch = !search ||
       String(c["اسم المحل"] || "").toLowerCase().includes(search) ||
       String(c["رقم الهاتف"] || "").includes(search);
-    return pinMatch && areaMatch && searchMatch;
+    return areaMatch && searchMatch;
+  }).map(s => {
+    const inactiveDays = typeof getShopLastActivityDays === "function" ? getShopLastActivityDays(s) : 0;
+    const dist = (state.currentGps && s["الموقع الجغرافي"] && typeof calcDist === "function")
+      ? calcDist(state.currentGps, s["الموقع الجغرافي"])
+      : Infinity;
+    return { shop: s, inactiveDays, dist };
   });
 
+  const inactiveCount = myShops.filter(item => item.inactiveDays >= 14).length;
+
+  if (typeof showInactiveOnly !== "undefined" && showInactiveOnly) {
+    myShops = myShops.filter(item => item.inactiveDays >= 14);
+  }
+
+  myShops.sort((a, b) => a.dist - b.dist);
   container.innerHTML = "";
 
+  // شريط التحكم العلوي (ترتيب خط السير + فلتر الخاملين)
+  const toolbar = document.createElement("div");
+  toolbar.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;";
+
+  const routeInfo = document.createElement("span");
+  routeInfo.style.cssText = "font-size:0.8rem;color:#93C5FD;font-weight:bold;";
+  routeInfo.textContent = state.currentGps ? "🧭 مرتبة من الأقرب لموقعك" : "📡 بانتظار GPS للترتيب حسب الأقرب";
+  toolbar.appendChild(routeInfo);
+
+  const filterBtn = document.createElement("button");
+  filterBtn.type = "button";
+  filterBtn.style.cssText = "padding:6px 12px;border-radius:10px;border:1px solid #EF4444;font-size:0.8rem;font-weight:bold;cursor:pointer;" +
+    ((typeof showInactiveOnly !== "undefined" && showInactiveOnly) ? "background:#EF4444;color:#fff;" : "background:rgba(239,68,68,0.15);color:#FCA5A5;");
+  filterBtn.textContent = (typeof showInactiveOnly !== "undefined" && showInactiveOnly)
+    ? "عرض كل المحلات"
+    : "🔴 الزبائن الخاملون (" + inactiveCount + ")";
+  filterBtn.onclick = () => {
+    if (typeof showInactiveOnly !== "undefined") showInactiveOnly = !showInactiveOnly;
+    renderShops();
+  };
+  toolbar.appendChild(filterBtn);
+  container.appendChild(toolbar);
+
+  // رسالة تشخيصية واضحة إذا كانت القائمة فارغة
   if (!myShops.length) {
     const empty = document.createElement("div");
     empty.className = "card";
-    empty.style.cssText = "text-align:center;color:var(--text-muted);";
-    empty.textContent = "لا توجد محلات مسجلة في منطقة (" + (area || "غير محددة") + ")";
+    empty.style.cssText = "text-align:center;color:var(--text-muted);line-height:1.6;";
+    if (state.customers.length === 0) {
+      empty.textContent = "⏳ لم يتم تحميل بيانات المحلات بعد. اضغط على زر (تحديث) في الأعلى.";
+    } else if (allRepShops.length === 0) {
+      empty.textContent = "⚠️ لا توجد محلات مسجلة للرمز (" + activePin + ") في قاعدة البيانات.";
+    } else {
+      empty.textContent = "لا توجد محلات مسجلة لك في (" + (rawArea || "غير محددة") + ") — لديك (" + allRepShops.length + ") محل في مناطق أخرى.";
+    }
     container.appendChild(empty);
     return;
   }
 
-  myShops.forEach(s => {
+  myShops.forEach(({ shop: s, inactiveDays, dist }) => {
     const id = s["معرف الزيارة"] || s["معرف الزبون"];
     const visitedToday = state.visits.some(v => String(v["معرف الزبون"]).trim() === String(id).trim() && isToday(v["التاريخ والوقت"]));
+    const isInactive = !visitedToday && inactiveDays >= 14;
     const phoneClean = String(s["رقم الهاتف"] || "").replace(/[^0-9]/g, "").replace(/^0/, "");
     const gps = String(s["الموقع الجغرافي"] || "").trim();
 
     const card = document.createElement("div");
     card.className = "card";
-    card.style.borderRight = visitedToday ? "4px solid #22C55E" : "4px solid #E5B842";
+    card.style.borderRight = visitedToday
+      ? "4px solid #22C55E"
+      : (isInactive ? "4px solid #EF4444" : "4px solid #E5B842");
 
     const header = document.createElement("div");
-    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px;";
 
     const title = document.createElement("strong");
     title.style.fontSize = "1.05rem";
-    title.textContent = s["اسم المحل"] || "بدون اسم";
+    title.textContent = (s["اسم المحل"] || "بدون اسم") + (isFinite(dist) && typeof formatDistanceText === "function" ? " (" + formatDistanceText(dist) + ")" : "");
 
     const badge = document.createElement("span");
-    badge.style.cssText = "font-size:0.75rem;padding:2px 8px;border-radius:12px;" +
-      (visitedToday ? "background:rgba(34,197,94,0.15);color:#22C55E;" : "background:rgba(229,184,66,0.15);color:#E5B842;");
-    badge.textContent = visitedToday ? "✅ تمت الزيارة اليوم" : "⏳ بانتظار الزيارة";
+    badge.style.cssText = "font-size:0.75rem;padding:2px 8px;border-radius:12px;white-space:nowrap;" +
+      (visitedToday
+        ? "background:rgba(34,197,94,0.15);color:#22C55E;"
+        : (isInactive
+          ? "background:rgba(239,68,68,0.2);color:#FCA5A5;"
+          : "background:rgba(229,184,66,0.15);color:#E5B842;"));
+    badge.textContent = visitedToday
+      ? "✅ تمت الزيارة اليوم"
+      : (isInactive ? "🔴 خامل (" + inactiveDays + " يوم)" : "⏳ بانتظار الزيارة");
 
     header.appendChild(title);
     header.appendChild(badge);
@@ -96,7 +164,7 @@ function renderShops() {
       actions.appendChild(waLink);
     }
 
-        if (gps) {
+    if (gps) {
       const cleanGps = gps.replace(/\s+/g, "");
       const mapLink = document.createElement("a");
       mapLink.href = "geo:" + cleanGps + "?q=" + cleanGps;
@@ -110,6 +178,7 @@ function renderShops() {
     container.appendChild(card);
   });
 }
+
 
 async function submitNewCustomer() {
   const name = (document.getElementById("newShopName")?.value || "").trim();
