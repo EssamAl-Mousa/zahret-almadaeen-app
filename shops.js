@@ -5,9 +5,37 @@ function normalizeArabicArea(str) {
     .replace(/^ال/, "");
 }
 
+let showInactiveOnly = false;
+
+function getShopLastActivityDays(shop) {
+  const id = String(shop["معرف الزيارة"] || shop["معرف الزبون"] || "").trim();
+  const shopVisits = state.visits.filter(v => String(v["معرف الزبون"] || "").trim() === id);
+
+  let latestTime = 0;
+  const createdRaw = shop["التاريخ والوقت"] || shop["تاريخ الإضافة"];
+  if (createdRaw) {
+    const ct = new Date(createdRaw).getTime();
+    if (!isNaN(ct)) latestTime = ct;
+  }
+
+  shopVisits.forEach(v => {
+    const vt = new Date(v["التاريخ والوقت"]).getTime();
+    if (!isNaN(vt) && vt > latestTime) latestTime = vt;
+  });
+
+  if (!latestTime) return 999;
+  const diffMs = Date.now() - latestTime;
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+}
+
+function formatDistanceText(meters) {
+  if (!isFinite(meters) || meters === null) return "";
+  if (meters < 1000) return Math.round(meters) + " م";
+  return (meters / 1000).toFixed(1) + " كم";
+}
+
 function renderShops() {
-  const rawArea = String(state.area || document.getElementById("setArea")?.value || "").trim();
-  const cleanSelectedArea = normalizeArabicArea(rawArea);
+  const area = String(state.area || document.getElementById("setArea")?.value || "").trim();
   const search = (document.getElementById("searchShop")?.value || "").trim().toLowerCase();
   const container = document.getElementById("shopsContainer");
   if (!container) return;
@@ -24,24 +52,17 @@ function renderShops() {
     return;
   }
 
-  // 1. جميع محلات هذا المندوب في كافة المناطق
-  const allRepShops = state.customers.filter(c => {
-    const shopPin = typeof getPinFromObj === "function"
-      ? getPinFromObj(c)
-      : (typeof normalizeDigits === "function" ? normalizeDigits(c["رمز المندوب"]) : String(c["رمز المندوب"] || "").trim());
-    return activePin === "9999" || shopPin === activePin;
-  });
-
-  // 2. فلترة حسب المنطقة المختارة (بمطابقة مرنة تتجاهل المسافات و"ال" التعريف) وحسب البحث
-  let myShops = allRepShops.filter(c => {
-    const shopArea = normalizeArabicArea(c["المنطقة"]);
-    const areaMatch = !cleanSelectedArea || shopArea === cleanSelectedArea || shopArea.includes(cleanSelectedArea) || cleanSelectedArea.includes(shopArea);
+  // فلترة المحلات وحساب المسافة وأيام الخمول لكل محل
+  let myShops = state.customers.filter(c => {
+    const shopPin = typeof normalizeDigits === "function" ? normalizeDigits(c["رمز المندوب"]) : String(c["رمز المندوب"] || "").trim();
+    const pinMatch = activePin === "9999" || shopPin === activePin;
+    const areaMatch = !area || String(c["المنطقة"] || "").trim() === area;
     const searchMatch = !search ||
       String(c["اسم المحل"] || "").toLowerCase().includes(search) ||
       String(c["رقم الهاتف"] || "").includes(search);
-    return areaMatch && searchMatch;
+    return pinMatch && areaMatch && searchMatch;
   }).map(s => {
-    const inactiveDays = typeof getShopLastActivityDays === "function" ? getShopLastActivityDays(s) : 0;
+    const inactiveDays = getShopLastActivityDays(s);
     const dist = (state.currentGps && s["الموقع الجغرافي"] && typeof calcDist === "function")
       ? calcDist(state.currentGps, s["الموقع الجغرافي"])
       : Infinity;
@@ -50,14 +71,16 @@ function renderShops() {
 
   const inactiveCount = myShops.filter(item => item.inactiveDays >= 14).length;
 
-  if (typeof showInactiveOnly !== "undefined" && showInactiveOnly) {
+  if (showInactiveOnly) {
     myShops = myShops.filter(item => item.inactiveDays >= 14);
   }
 
+  // ترتيب خط السير تلقائياً: من الأقرب إلى الأبعد حسب الـ GPS الحالي
   myShops.sort((a, b) => a.dist - b.dist);
+
   container.innerHTML = "";
 
-  // شريط التحكم العلوي (ترتيب خط السير + فلتر الخاملين)
+  // شريط ملخص خط السير وزر فلترة الزبائن الخاملين
   const toolbar = document.createElement("div");
   toolbar.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;";
 
@@ -69,29 +92,24 @@ function renderShops() {
   const filterBtn = document.createElement("button");
   filterBtn.type = "button";
   filterBtn.style.cssText = "padding:6px 12px;border-radius:10px;border:1px solid #EF4444;font-size:0.8rem;font-weight:bold;cursor:pointer;" +
-    ((typeof showInactiveOnly !== "undefined" && showInactiveOnly) ? "background:#EF4444;color:#fff;" : "background:rgba(239,68,68,0.15);color:#FCA5A5;");
-  filterBtn.textContent = (typeof showInactiveOnly !== "undefined" && showInactiveOnly)
+    (showInactiveOnly ? "background:#EF4444;color:#fff;" : "background:rgba(239,68,68,0.15);color:#FCA5A5;");
+  filterBtn.textContent = showInactiveOnly
     ? "عرض كل المحلات"
     : "🔴 الزبائن الخاملون (" + inactiveCount + ")";
   filterBtn.onclick = () => {
-    if (typeof showInactiveOnly !== "undefined") showInactiveOnly = !showInactiveOnly;
+    showInactiveOnly = !showInactiveOnly;
     renderShops();
   };
   toolbar.appendChild(filterBtn);
   container.appendChild(toolbar);
 
-  // رسالة تشخيصية واضحة إذا كانت القائمة فارغة
   if (!myShops.length) {
     const empty = document.createElement("div");
     empty.className = "card";
-    empty.style.cssText = "text-align:center;color:var(--text-muted);line-height:1.6;";
-    if (state.customers.length === 0) {
-      empty.textContent = "⏳ لم يتم تحميل بيانات المحلات بعد. اضغط على زر (تحديث) في الأعلى.";
-    } else if (allRepShops.length === 0) {
-      empty.textContent = "⚠️ لا توجد محلات مسجلة للرمز (" + activePin + ") في قاعدة البيانات.";
-    } else {
-      empty.textContent = "لا توجد محلات مسجلة لك في (" + (rawArea || "غير محددة") + ") — لديك (" + allRepShops.length + ") محل في مناطق أخرى.";
-    }
+    empty.style.cssText = "text-align:center;color:var(--text-muted);";
+    empty.textContent = showInactiveOnly
+      ? "🎉 ممتاز! لا يوجد زبائن خاملون في هذه المنطقة."
+      : "لا توجد محلات مسجلة في منطقة (" + (area || "غير محددة") + ")";
     container.appendChild(empty);
     return;
   }
@@ -114,7 +132,7 @@ function renderShops() {
 
     const title = document.createElement("strong");
     title.style.fontSize = "1.05rem";
-    title.textContent = (s["اسم المحل"] || "بدون اسم") + (isFinite(dist) && typeof formatDistanceText === "function" ? " (" + formatDistanceText(dist) + ")" : "");
+    title.textContent = (s["اسم المحل"] || "بدون اسم") + (isFinite(dist) ? " (" + formatDistanceText(dist) + ")" : "");
 
     const badge = document.createElement("span");
     badge.style.cssText = "font-size:0.75rem;padding:2px 8px;border-radius:12px;white-space:nowrap;" +
